@@ -349,7 +349,7 @@ export function DayBloomProvider({
     []
   );
 
-  // Supabase Realtime subscription (ignores self-initiated mutations within 2.5s)
+  // Supabase Realtime subscription across all core tables + browser notification fallback
   useEffect(() => {
     if (!getSupabaseEnv().isConfigured) return;
     const supabase = createClient();
@@ -375,6 +375,89 @@ export function DayBloomProvider({
         {
           event: "*",
           schema: "public",
+          table: "activity_completions",
+          filter: `user_id=eq.${initialData.userId}`,
+        },
+        handleRemoteChange
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "daily_productivity",
+          filter: `user_id=eq.${initialData.userId}`,
+        },
+        handleRemoteChange
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "activities",
+          filter: `user_id=eq.${initialData.userId}`,
+        },
+        handleRemoteChange
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "categories",
+          filter: `user_id=eq.${initialData.userId}`,
+        },
+        handleRemoteChange
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "missed_activity_reasons",
+          filter: `user_id=eq.${initialData.userId}`,
+        },
+        handleRemoteChange
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "in_app_notifications",
+          filter: `user_id=eq.${initialData.userId}`,
+        },
+        (payload: { new?: { title?: string; body?: string } }) => {
+          if (
+            notificationPrefs?.browser_enabled &&
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            window.Notification.permission === "granted" &&
+            payload.new?.title
+          ) {
+            new window.Notification(payload.new.title, {
+              body: payload.new.body ?? "",
+            });
+          }
+          handleRemoteChange();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "in_app_notifications",
+          filter: `user_id=eq.${initialData.userId}`,
+        },
+        handleRemoteChange
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
           table: "in_app_notifications",
           filter: `user_id=eq.${initialData.userId}`,
         },
@@ -385,7 +468,7 @@ export function DayBloomProvider({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [initialData.userId, refreshAll]);
+  }, [initialData.userId, notificationPrefs?.browser_enabled, refreshAll]);
 
   // Periodically auto-lock expired 30-min buffers on the server
   useEffect(() => {

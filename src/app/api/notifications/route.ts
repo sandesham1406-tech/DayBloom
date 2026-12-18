@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getTodayDateKey } from "@/lib/domain/timezone";
 import { requireAuthenticatedUser } from "@/lib/server/auth";
+import { syncNotificationJobsForSchedule } from "@/lib/server/schedules";
 import {
   normalizeWhatsAppNumber,
   sendWhatsAppMessage,
 } from "@/lib/server/whatsapp";
 import { getWhatsAppEnv } from "@/lib/supabase/config";
+import type { ActivitySchedule } from "@/types/daybloom";
 
 export async function GET() {
   const auth = await requireAuthenticatedUser();
@@ -248,6 +251,43 @@ export async function POST(request: Request) {
       .update(profileUpdates)
       .eq("user_id", auth.user.id);
   }
+
+  // Re-sync pending notification jobs for today & upcoming schedules with updated preferences
+  const [{ data: prof }, { data: settings }] = await Promise.all([
+    auth.supabase
+      .from("user_profiles")
+      .select("timezone")
+      .eq("user_id", auth.user.id)
+      .maybeSingle(),
+    auth.supabase
+      .from("user_settings")
+      .select("clock_format")
+      .eq("user_id", auth.user.id)
+      .maybeSingle(),
+  ]);
+  const timezone = prof?.timezone ?? "Asia/Kolkata";
+  const clockFormat =
+    (settings?.clock_format as "12h" | "24h" | undefined) ?? "12h";
+  const today = getTodayDateKey(timezone);
+
+  const { data: pendingScheds } = await auth.supabase
+    .from("activity_schedules")
+    .select("*")
+    .eq("user_id", auth.user.id)
+    .eq("status", "pending")
+    .gte("scheduled_date", today);
+
+  await Promise.all(
+    ((pendingScheds ?? []) as ActivitySchedule[]).map((sched) =>
+      syncNotificationJobsForSchedule(
+        auth.supabase,
+        auth.user.id,
+        sched,
+        timezone,
+        clockFormat
+      )
+    )
+  );
 
   return NextResponse.json({ ok: true });
 }

@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { calculateDurationMinutes } from "@/lib/domain/schedule";
-import { filterMonToSatWeekdays, isSundayDateKey } from "@/lib/domain/sunday";
+import {
+  addDaysToDateKey,
+  filterMonToSatWeekdays,
+  getIsoWeekday,
+  isSundayDateKey,
+} from "@/lib/domain/sunday";
 import { getTodayDateKey } from "@/lib/domain/timezone";
 import { requireAuthenticatedUser } from "@/lib/server/auth";
-import { syncNotificationJobsForSchedule } from "@/lib/server/schedules";
+import {
+  materializeSchedulesForDates,
+  syncNotificationJobsForSchedule,
+} from "@/lib/server/schedules";
 import type { ActivitySchedule } from "@/types/daybloom";
 
 const patchActivitySchema = z.object({
@@ -185,6 +193,39 @@ export async function PATCH(
         sched,
         tz,
         clockFormat
+      );
+    }
+
+    // If repeat_days changed, remove pending schedules on dropped weekdays and materialize newly added weekdays
+    if (input.repeat_days !== undefined) {
+      const allowedWeekdays = new Set(updated.repeat_days as number[]);
+      const droppedIds = ((updatedSchedules ?? []) as ActivitySchedule[])
+        .filter((s) => !allowedWeekdays.has(getIsoWeekday(s.scheduled_date)))
+        .map((s) => s.id);
+
+      if (droppedIds.length > 0) {
+        await auth.supabase
+          .from("notification_jobs")
+          .update({ status: "cancelled" })
+          .eq("user_id", auth.user.id)
+          .in("schedule_id", droppedIds)
+          .eq("status", "pending");
+
+        await auth.supabase
+          .from("activity_schedules")
+          .delete()
+          .eq("user_id", auth.user.id)
+          .in("id", droppedIds);
+      }
+
+      const next7Days = Array.from({ length: 7 }, (_, i) =>
+        addDaysToDateKey(today, i)
+      );
+      await materializeSchedulesForDates(
+        auth.supabase,
+        auth.user.id,
+        next7Days,
+        tz
       );
     }
   }
