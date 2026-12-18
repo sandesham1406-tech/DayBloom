@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   AuthPlannerIllustration,
   FloatingPastelBackdrop,
+  MobileAuthBannerIllustration,
 } from "@/components/auth/AuthIllustration";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { FooterSignature } from "@/components/layout/FooterSignature";
@@ -92,33 +93,39 @@ function LoginForm() {
         </div>
       </div>
 
-      <Card className="lg:col-span-6 w-full max-w-md mx-auto p-6 sm:p-7 border-[#F6B6D2]/70 bg-white/95 dark:bg-[var(--card)]/95 backdrop-blur-md">
-        <div className="flex flex-col items-center text-center mb-5">
-          <div className="w-12 h-12 rounded-2xl daybloom-pill-gradient flex items-center justify-center shadow-sm mb-3">
-            <Flower2 className="w-6 h-6 text-[#344054]" />
+      <Card className="lg:col-span-6 w-full max-w-md mx-auto p-4 sm:p-7 border-[#F6B6D2]/70 bg-white/95 dark:bg-[var(--card)]/95 backdrop-blur-md">
+        <div className="mb-3 lg:hidden">
+          <MobileAuthBannerIllustration />
+        </div>
+
+        <div className="flex flex-col items-center text-center mb-3.5 sm:mb-5">
+          <div className="hidden sm:flex w-11 h-11 rounded-2xl daybloom-pill-gradient items-center justify-center shadow-sm mb-2.5">
+            <Flower2 className="w-5 h-5 text-[#344054]" />
           </div>
           <h1
-            className="text-2xl font-bold text-[var(--text-main)]"
+            className="text-xl sm:text-2xl font-bold text-[var(--text-main)]"
             style={{ fontFamily: "var(--font-display)" }}
           >
             Welcome back to DayBloom
           </h1>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Your day. Your goals. Your growth.
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#FCE4EF] px-2.5 py-0.5 text-[10px] font-semibold text-[#6d1f42]">
-            <Shield className="w-3 h-3 text-[#d86c97]" />
-            Private Personal Workspace
-          </span>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            <span className="text-[11px] text-[var(--text-secondary)]">
+              Your day. Your goals. Your growth.
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FCE4EF] px-2 py-0.5 text-[10px] font-semibold text-[#6d1f42]">
+              <Shield className="w-2.5 h-2.5 text-[#d86c97]" />
+              Private
+            </span>
+          </div>
         </div>
 
         {error ? (
-          <div className="mb-4 rounded-2xl bg-[var(--status-missed)]/75 px-4 py-2.5 text-xs font-medium text-[var(--status-missed-ink)]">
+          <div className="mb-3 rounded-2xl bg-[var(--status-missed)]/75 px-3.5 py-2 text-xs font-medium text-[var(--status-missed-ink)]">
             {error}
           </div>
         ) : null}
 
-        <div className="space-y-3.5">
+        <div className="space-y-2.5 sm:space-y-3.5">
           <GoogleSignInButton onError={(msg) => setError(msg)} />
 
           <div className="relative flex items-center py-0.5">
@@ -130,20 +137,20 @@ function LoginForm() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 mt-3">
+        <form onSubmit={handleSubmit} className="space-y-2.5 sm:space-y-3.5 mt-2.5 sm:mt-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
               Email address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-3" />
+              <Mail className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-2.5 sm:top-3" />
               <Input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="pl-10"
+                className="pl-10 h-9 sm:h-10"
               />
             </div>
           </div>
@@ -161,23 +168,23 @@ function LoginForm() {
               </Link>
             </div>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-3 z-10 pointer-events-none" />
+              <Lock className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-2.5 sm:top-3 z-10 pointer-events-none" />
               <PasswordInput
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="pl-10"
+                className="pl-10 h-9 sm:h-10"
               />
             </div>
           </div>
 
-          <Button type="submit" className="w-full" size="lg" disabled={loading}>
+          <Button type="submit" className="w-full h-10 sm:h-11" disabled={loading}>
             {loading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-[var(--text-secondary)]">
+        <p className="mt-3.5 sm:mt-5 text-center text-xs text-[var(--text-secondary)]">
           First time here?{" "}
           <Link
             href="/signup"
@@ -193,14 +200,14 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="relative min-h-screen flex flex-col justify-between p-4 sm:p-6 daybloom-gradient overflow-hidden">
+    <div className="relative min-h-dvh flex flex-col justify-between px-3 py-2 sm:p-6 daybloom-gradient overflow-hidden">
       <FloatingPastelBackdrop />
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center py-1">
         <Suspense fallback={null}>
           <LoginForm />
         </Suspense>
       </div>
-      <div className="relative z-10">
+      <div className="relative z-10 [&>footer]:py-2">
         <FooterSignature />
       </div>
     </div>

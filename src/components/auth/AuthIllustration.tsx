@@ -115,3 +115,39 @@ export function AuthPlannerIllustration() {
     </div>
   );
 }
+
+export function MobileAuthBannerIllustration() {
+  return (
+    <div className="lg:hidden flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#FCE4EF]/85 via-white/90 to-[#EFF9FF]/90 dark:from-[#361f33] dark:via-[#23263a] dark:to-[#1d2d42] border border-[#F6B6D2]/70 px-3.5 py-2.5 shadow-xs">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-10 h-10 rounded-xl bg-white/90 dark:bg-slate-800 border border-[#F6B6D2] flex items-center justify-center shrink-0 animate-float-slow">
+          <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none">
+            <rect x="4" y="6" width="28" height="24" rx="6" fill="#FFF" stroke="#F6B6D2" strokeWidth="2" />
+            <rect x="4" y="6" width="28" height="8" rx="4" fill="url(#mobHead)" />
+            <circle cx="11" cy="19" r="2.2" fill="#4F9D69" />
+            <rect x="15.5" y="17.8" width="12" height="2.4" rx="1.2" fill="#344054" fillOpacity="0.65" />
+            <circle cx="11" cy="24.5" r="2.2" fill="#E56B99" />
+            <rect x="15.5" y="23.3" width="9" height="2.4" rx="1.2" fill="#E56B99" fillOpacity="0.6" />
+            <defs>
+              <linearGradient id="mobHead" x1="4" y1="6" x2="32" y2="14" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#F6B6D2" />
+                <stop offset="1" stopColor="#87CEEB" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-[var(--text-main)] truncate">
+            Every morning is a fresh bloom 🌸
+          </p>
+          <p className="text-[10px] text-[var(--text-secondary)] truncate">
+            Mon–Sat planner · Guilt-free Sundays
+          </p>
+        </div>
+      </div>
+      <span className="shrink-0 rounded-full bg-white/90 dark:bg-slate-800 border border-[#87CEEB] px-2 py-0.5 text-[10px] font-bold text-[#c74f82]">
+        DayBloom
+      </span>
+    </div>
+  );
+}

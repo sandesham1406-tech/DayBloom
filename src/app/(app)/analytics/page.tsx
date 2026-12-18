@@ -350,16 +350,17 @@ function AnalyticsHubInner() {
         ) : subTab === "overview" ? (
           <div className="grid md:grid-cols-3 gap-4">
             <Card className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-[var(--text-secondary)]">
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-[var(--text-main)]">
                   Daily Progress Score
                 </p>
-                <p className="text-3xl font-bold mt-1">
-                  {dailySnap?.current_pct ?? 0}%
-                </p>
-                <p className="text-[11px] text-[var(--text-secondary)] mt-1">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Earned {dailySnap?.earned_weight ?? 0} /{" "}
                   {dailySnap?.total_weight ?? 0} weight
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {dailySnap?.completed_count ?? 0} done ·{" "}
+                  {dailySnap?.missed_count ?? 0} missed
                 </p>
               </div>
               <ProgressRing percentage={dailySnap?.current_pct ?? 0} />

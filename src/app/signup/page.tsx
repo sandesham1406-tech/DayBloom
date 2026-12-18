@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   AuthPlannerIllustration,
   FloatingPastelBackdrop,
+  MobileAuthBannerIllustration,
 } from "@/components/auth/AuthIllustration";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { FooterSignature } from "@/components/layout/FooterSignature";
@@ -99,7 +100,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-between p-4 sm:p-6 daybloom-gradient overflow-hidden">
+    <div className="relative min-h-dvh flex flex-col justify-between px-3 py-2 sm:p-6 daybloom-gradient overflow-hidden">
       <FloatingPastelBackdrop />
       <div className="flex-1 flex items-center justify-center relative z-10">
         <div className="w-full max-w-5xl grid lg:grid-cols-12 gap-8 items-center">
@@ -119,8 +120,12 @@ export default function SignUpPage() {
             </div>
           </div>
 
-          <Card className="lg:col-span-6 w-full max-w-md mx-auto p-6 sm:p-7 border-[#F6B6D2]/70 bg-white/95 dark:bg-[var(--card)]/95 backdrop-blur-md">
-            <div className="flex flex-col items-center text-center mb-5">
+          <Card className="lg:col-span-6 w-full max-w-md mx-auto p-4 sm:p-7 border-[#F6B6D2]/70 bg-white/95 dark:bg-[var(--card)]/95 backdrop-blur-md">
+            <div className="mb-3 lg:hidden">
+              <MobileAuthBannerIllustration />
+            </div>
+
+            <div className="flex flex-col items-center text-center mb-3.5 sm:mb-5">
               <div className="w-12 h-12 rounded-2xl daybloom-pill-gradient flex items-center justify-center shadow-sm mb-3">
                 <Flower2 className="w-6 h-6 text-[#344054]" />
               </div>

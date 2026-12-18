@@ -203,12 +203,13 @@ export default function DashboardPage() {
           {/* Summary Row */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             <Card className="col-span-2 lg:col-span-1 p-4 flex items-center justify-between gap-3 border-[#F6B6D2]">
-              <div>
-                <p className="text-xs font-semibold text-[var(--text-secondary)]">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-[var(--text-main)]">
                   Today&apos;s Score
                 </p>
-                <p className="text-2xl font-bold text-[var(--text-main)] mt-0.5">
-                  {todayStats?.current_pct ?? 0}%
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {todayStats?.completed_count ?? 0} of{" "}
+                  {todayStats?.total_eligible_count ?? 0} tasks done
                 </p>
                 <p className="text-[10px] text-[var(--text-secondary)]">
                   Future tasks excluded
