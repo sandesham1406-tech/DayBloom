@@ -43,11 +43,15 @@ export async function sendWhatsAppMessage(params: {
     const auth = Buffer.from(`${env.twilioSid}:${env.twilioToken}`).toString(
       "base64"
     );
-    const body = new URLSearchParams({
-      From: env.twilioFrom.startsWith("whatsapp:")
-        ? env.twilioFrom
-        : `whatsapp:${env.twilioFrom}`,
-      To: `whatsapp:${params.toE164}`,
+    const fromVal = env.twilioFrom.startsWith("whatsapp:")
+      ? env.twilioFrom
+      : `whatsapp:${env.twilioFrom}`;
+    const toVal = `whatsapp:${params.toE164}`;
+
+    // Attempt 1: Free-form message (works within 24h user-initiated window)
+    const freeformBody = new URLSearchParams({
+      From: fromVal,
+      To: toVal,
       Body: params.fallbackBody,
     });
 
@@ -57,13 +61,56 @@ export async function sendWhatsAppMessage(params: {
         Authorization: `Basic ${auth}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: body.toString(),
+      body: freeformBody.toString(),
     });
 
-    const json = (await response.json().catch(() => ({}))) as Record<
+    let json = (await response.json().catch(() => ({}))) as Record<
       string,
       unknown
     >;
+
+    // Attempt 2: If outside 24h window (Twilio error 63016) and TWILIO_CONTENT_SID is set, use template
+    if (
+      !response.ok &&
+      env.twilioContentSid &&
+      (Number(json.code) === 63016 ||
+        String(json.message ?? "").toLowerCase().includes("outside the allowed window"))
+    ) {
+      const tplBody = new URLSearchParams({
+        From: fromVal,
+        To: toVal,
+        ContentSid: env.twilioContentSid,
+        ContentVariables: JSON.stringify({
+          "1": params.activityTitle,
+          "2": params.timeText,
+        }),
+      });
+      const tplRes = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${auth}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: tplBody.toString(),
+      });
+      json = (await tplRes.json().catch(() => ({}))) as Record<string, unknown>;
+      if (tplRes.ok) {
+        return {
+          ok: true,
+          configured: true,
+          provider: "twilio",
+          providerMessageId: String(json.sid ?? ""),
+          providerResponse: json,
+        };
+      }
+      return {
+        ok: false,
+        configured: true,
+        provider: "twilio",
+        providerResponse: json,
+        error: String(json.message ?? `Twilio template error ${tplRes.status}`),
+      };
+    }
 
     if (!response.ok) {
       return {

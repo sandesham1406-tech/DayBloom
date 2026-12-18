@@ -33,3 +33,11 @@ services:
         value: daybloom_activity_reminder
       - key: WHATSAPP_TEMPLATE_LANGUAGE
         value: en
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        sync: false
+      - key: TWILIO_CONTENT_SID
+        sync: false

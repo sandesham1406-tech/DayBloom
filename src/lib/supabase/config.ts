@@ -28,6 +28,7 @@ export function getWhatsAppEnv() {
   const twilioSid = process.env.TWILIO_ACCOUNT_SID?.trim() ?? "";
   const twilioToken = process.env.TWILIO_AUTH_TOKEN?.trim() ?? "";
   const twilioFrom = process.env.TWILIO_WHATSAPP_FROM?.trim() ?? "";
+  const twilioContentSid = process.env.TWILIO_CONTENT_SID?.trim() ?? "";
 
   const isMetaConfigured = Boolean(phoneNumberId && accessToken);
   const isTwilioConfigured = Boolean(twilioSid && twilioToken && twilioFrom);
@@ -50,6 +51,7 @@ export function getWhatsAppEnv() {
     twilioSid,
     twilioToken,
     twilioFrom,
+    twilioContentSid,
     isConfigured:
       provider === "meta" ? isMetaConfigured : isTwilioConfigured,
     isMetaConfigured,
