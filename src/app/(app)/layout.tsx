@@ -2,6 +2,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { addDaysToDateKey } from "@/lib/domain/sunday";
 import { getTodayDateKey } from "@/lib/domain/timezone";
+import { isEmailAllowed } from "@/lib/server/access";
 import { ensureUserBootstrapped } from "@/lib/server/bootstrap";
 import { getSupabaseEnv, getWhatsAppEnv } from "@/lib/supabase/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -47,6 +48,11 @@ export default async function AuthenticatedAppLayout({
 
   if (!user) {
     redirect("/login");
+  }
+
+  if (!isEmailAllowed(user.email)) {
+    await supabase.auth.signOut();
+    redirect("/login?error=private_access_denied");
   }
 
   const { timezone } = await ensureUserBootstrapped(supabase, user);

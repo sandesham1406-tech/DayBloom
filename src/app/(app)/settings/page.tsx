@@ -112,7 +112,7 @@ export default function SettingsPage() {
     if (!profile?.email) return;
     const supabase = createClient();
     await supabase.auth.resetPasswordForEmail(profile.email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
     showToast(`Password reset email sent to ${profile.email}.`);
   }

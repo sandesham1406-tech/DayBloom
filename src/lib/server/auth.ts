@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isEmailAllowed } from "@/lib/server/access";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function requireAuthenticatedUser() {
@@ -25,6 +26,20 @@ export async function requireAuthenticatedUser() {
   if (error || !user) {
     return {
       error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+      supabase: null,
+      user: null,
+    };
+  }
+
+  if (!isEmailAllowed(user.email)) {
+    return {
+      error: NextResponse.json(
+        {
+          error:
+            "Access denied: this DayBloom workspace is restricted to private members.",
+        },
+        { status: 403 }
+      ),
       supabase: null,
       user: null,
     };

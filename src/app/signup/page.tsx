@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Flower2, Globe, Lock, Mail, User } from "lucide-react";
+import { Flower2, Globe, Lock, Mail, Shield, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { Button, Card, Input, Select } from "@/components/ui/primitives";
 
 const COMMON_TIMEZONES = [
@@ -35,6 +36,20 @@ export default function SignUpPage() {
     setLoading(true);
 
     try {
+      const checkRes = await fetch("/api/auth/check-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      if (!checkRes.ok) {
+        const checkJson = await checkRes.json().catch(() => ({}));
+        setError(
+          checkJson.error ?? "This DayBloom workspace is private."
+        );
+        setLoading(false);
+        return;
+      }
+
       const supabase = createClient();
       const { data, error: signUpErr } = await supabase.auth.signUp({
         email: email.trim(),
@@ -89,6 +104,10 @@ export default function SignUpPage() {
           <p className="text-xs text-[var(--text-secondary)] mt-1">
             Preloaded with an editable Mon–Sat schedule & Sunday rest day.
           </p>
+          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--muted)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+            <Shield className="w-3 h-3 text-[#5ba8d6]" />
+            Private Workspace (Authorized Emails Only)
+          </span>
         </div>
 
         {error ? (
@@ -103,7 +122,22 @@ export default function SignUpPage() {
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-4">
+          <GoogleSignInButton
+            label="Continue with Google"
+            onError={(msg) => setError(msg)}
+          />
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-[var(--border-soft)]" />
+            <span className="mx-3 text-[11px] text-[var(--text-secondary)]">
+              or create with email
+            </span>
+            <div className="flex-grow border-t border-[var(--border-soft)]" />
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 mt-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
               Your name

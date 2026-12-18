@@ -62,6 +62,33 @@ describe("API Route Validation & Security", () => {
     expect(res.status).toBe(401);
   });
 
+  it("enforces private email allowlist when ALLOWED_USER_EMAILS is configured", async () => {
+    process.env.ALLOWED_USER_EMAILS = "dhaa@example.com, bhondhuu@example.com";
+    const { isEmailAllowed } = await import("@/lib/server/access");
+    expect(isEmailAllowed("Bhondhuu@Example.com")).toBe(true);
+    expect(isEmailAllowed("stranger@example.com")).toBe(false);
+
+    const { POST } = await import("@/app/api/auth/check-access/route");
+    const deniedRes = await POST(
+      new Request("http://localhost/api/auth/check-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "stranger@example.com" }),
+      })
+    );
+    expect(deniedRes.status).toBe(403);
+
+    const allowedRes = await POST(
+      new Request("http://localhost/api/auth/check-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "dhaa@example.com" }),
+      })
+    );
+    expect(allowedRes.status).toBe(200);
+    delete process.env.ALLOWED_USER_EMAILS;
+  });
+
   it("renders the Sunday RestDayCard peacefully with the required rest-day message", () => {
     render(
       React.createElement(RestDayCard, {
