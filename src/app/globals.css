@@ -1,26 +1,127 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Typography */
+  --font-plus-jakarta: "Plus Jakarta Sans", "Segoe UI", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-fraunces: "Fraunces", "Iowan Old Style", Georgia, serif;
+
+  /* DayBloom Brand & Pastel Palette */
+  --sky-blue: #87ceeb;
+  --soft-sky-blue: #b9e5fa;
+  --light-blue-bg: #eff9ff;
+  --pastel-pink: #f6b6d2;
+  --soft-pink: #fce4ef;
+  --surface-white: #ffffff;
+
+  /* Typography & Borders */
+  --text-main: #344054;
+  --text-secondary: #8291a5;
+  --border-soft: #e2eff8;
+  --border-pink: #f7d6e6;
+
+  /* Status Colors (Required Spec) */
+  --status-completed: #b8e6c1;
+  --status-completed-ink: #1e5b32;
+  --status-missed: #f4a6b7;
+  --status-missed-ink: #7a2038;
+  --status-pending: #a8ddf5;
+  --status-pending-ink: #1b5472;
+  --status-partial: #f8d98a;
+  --status-partial-ink: #6b4e0b;
+  --status-rest: #e7ddf9;
+  --status-rest-ink: #4a3575;
+
+  /* Semantic tokens */
+  --background: #eff9ff;
+  --foreground: #344054;
+  --card: #ffffff;
+  --card-foreground: #344054;
+  --muted: #f5fafe;
+  --muted-foreground: #8291a5;
+  --shadow-soft: 0 10px 30px -10px rgba(52, 64, 84, 0.08), 0 4px 12px -4px rgba(135, 206, 235, 0.16);
+}
+
+.dark {
+  --background: #111827;
+  --foreground: #f1f5f9;
+  --card: #1a2234;
+  --card-foreground: #f1f5f9;
+  --muted: #222d42;
+  --muted-foreground: #94a3b8;
+  --light-blue-bg: #111827;
+  --surface-white: #1a2234;
+  --text-main: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border-soft: #2a3750;
+  --border-pink: #4a2d43;
+
+  --status-completed: #245c38;
+  --status-completed-ink: #c6f6d5;
+  --status-missed: #6e2639;
+  --status-missed-ink: #ffd6df;
+  --status-pending: #1d4e6b;
+  --status-pending-ink: #cbeeff;
+  --status-partial: #664d13;
+  --status-partial-ink: #fef0bd;
+  --status-rest: #3e2b63;
+  --status-rest-ink: #ede4ff;
+  --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  overflow-x: hidden;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.daybloom-gradient {
+  background: linear-gradient(135deg, #87ceeb 0%, #b9e5fa 45%, #fce4ef 100%);
+}
+
+.dark .daybloom-gradient {
+  background: linear-gradient(135deg, #1d4661 0%, #2a3958 50%, #4b2b42 100%);
+}
+
+.daybloom-card {
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.daybloom-pill-gradient {
+  background: linear-gradient(90deg, #87ceeb 0%, #f6b6d2 100%);
+}
+
+/* Smooth custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(130, 145, 165, 0.35);
+  border-radius: 9999px;
 }
