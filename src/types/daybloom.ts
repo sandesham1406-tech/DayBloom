@@ -15,6 +15,7 @@ export type MissedReasonCategory =
   | "Overslept"
   | "Time mismanagement"
   | "Emergency"
+  | "Not updated within time window"
   | "Other";
 
 export const MISSED_REASON_CATEGORIES: MissedReasonCategory[] = [
@@ -25,6 +26,7 @@ export const MISSED_REASON_CATEGORIES: MissedReasonCategory[] = [
   "Overslept",
   "Time mismanagement",
   "Emergency",
+  "Not updated within time window",
   "Other",
 ];
 
@@ -246,6 +248,8 @@ export interface NotificationPreferences {
   overdue_nudge_enabled: boolean;
   daily_summary_enabled: boolean;
   daily_summary_time: string;
+  morning_quote_enabled?: boolean;
+  morning_quote_time?: string;
   whatsapp_template_name: string;
   whatsapp_template_language: string;
 }

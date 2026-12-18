@@ -53,6 +53,10 @@ export default function RoutinePage() {
   );
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null);
+  const [routineTab, setRoutineTab] = useState<"activities" | "templates">(
+    "activities"
+  );
   const [templateNameModal, setTemplateNameModal] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
@@ -230,11 +234,14 @@ export default function RoutinePage() {
       method: "DELETE",
     });
     if (res.ok) {
+      setDeleteTarget(null);
       await refreshAll();
       showToast(
-        `Removed "${act.title}" from future schedule (historical records kept).`,
+        `Deleted "${act.title}" from upcoming schedule (past history preserved).`,
         "info"
       );
+    } else {
+      showToast("Could not delete activity.", "error");
     }
   }
 
@@ -364,73 +371,105 @@ export default function RoutinePage() {
         </div>
       </div>
 
-      {/* Mode Switcher */}
-      <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 bg-[var(--muted)] p-1 rounded-2xl w-fit">
-          <button
-            type="button"
-            onClick={() => handleSwitchDefaultMode("timetable")}
-            className={cn(
-              "px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2",
-              activeMode === "timetable"
-                ? "bg-[var(--card)] text-[var(--text-main)] shadow-xs"
-                : "text-[var(--text-secondary)]"
-            )}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#5ba8d6]" />
-            Mode A: Time-Based Timetable
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSwitchDefaultMode("todo")}
-            className={cn(
-              "px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2",
-              activeMode === "todo"
-                ? "bg-[var(--card)] text-[var(--text-main)] shadow-xs"
-                : "text-[var(--text-secondary)]"
-            )}
-          >
-            <ListTodo className="w-3.5 h-3.5 text-[#d86c97]" />
-            Mode B: Simple To-Do List
-          </button>
+      {/* Mode Switcher + Section Tabs */}
+      <Card className="p-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 bg-[var(--muted)] p-1 rounded-2xl w-fit">
+            <button
+              type="button"
+              onClick={() => setRoutineTab("activities")}
+              className={cn(
+                "px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer",
+                routineTab === "activities"
+                  ? "bg-[var(--card)] text-[var(--text-main)] shadow-2xs"
+                  : "text-[var(--text-secondary)]"
+              )}
+            >
+              My Activities ({filteredActivities.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoutineTab("templates")}
+              className={cn(
+                "px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer",
+                routineTab === "templates"
+                  ? "bg-[var(--card)] text-[var(--text-main)] shadow-2xs"
+                  : "text-[var(--text-secondary)]"
+              )}
+            >
+              Routine Templates ({templates.length})
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 bg-[var(--muted)] p-1 rounded-2xl w-fit">
+            <button
+              type="button"
+              onClick={() => handleSwitchDefaultMode("timetable")}
+              className={cn(
+                "px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5",
+                activeMode === "timetable"
+                  ? "bg-[var(--card)] text-[var(--text-main)] shadow-2xs"
+                  : "text-[var(--text-secondary)]"
+              )}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#5ba8d6]" />
+              Timetable
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchDefaultMode("todo")}
+              className={cn(
+                "px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5",
+                activeMode === "todo"
+                  ? "bg-[var(--card)] text-[var(--text-main)] shadow-2xs"
+                  : "text-[var(--text-secondary)]"
+              )}
+            >
+              <ListTodo className="w-3.5 h-3.5 text-[#d86c97]" />
+              Simple To-Do
+            </button>
+          </div>
         </div>
 
         {/* Mon-Sat Weekday Filter */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedDayFilter("all")}
-            className={cn(
-              "px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border",
-              selectedDayFilter === "all"
-                ? "bg-[#87CEEB]/30 border-[#87CEEB] text-[var(--text-main)]"
-                : "border-[var(--border-soft)] text-[var(--text-secondary)]"
-            )}
-          >
-            All Mon–Sat
-          </button>
-          {ACTIVE_WEEKDAYS.map((wd) => (
+        {routineTab === "activities" ? (
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
-              key={wd}
               type="button"
-              onClick={() => setSelectedDayFilter(wd)}
+              onClick={() => setSelectedDayFilter("all")}
               className={cn(
-                "px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border",
-                selectedDayFilter === wd
-                  ? "bg-[#87CEEB]/30 border-[#87CEEB] text-[var(--text-main)]"
+                "px-3 py-1 rounded-full text-xs font-semibold cursor-pointer border",
+                selectedDayFilter === "all"
+                  ? "bg-[#FCE4EF] border-[#F6B6D2] text-[#5e2340]"
                   : "border-[var(--border-soft)] text-[var(--text-secondary)]"
               )}
             >
-              {WEEKDAY_SHORT_LABELS[wd]}
+              All Mon–Sat
             </button>
-          ))}
-          <span className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[var(--status-rest)] text-[var(--status-rest-ink)]">
-            Sun: Rest Day
-          </span>
-        </div>
+            {ACTIVE_WEEKDAYS.map((wd) => (
+              <button
+                key={wd}
+                type="button"
+                onClick={() => setSelectedDayFilter(wd)}
+                className={cn(
+                  "px-3 py-1 rounded-full text-xs font-semibold cursor-pointer border",
+                  selectedDayFilter === wd
+                    ? "bg-[#FCE4EF] border-[#F6B6D2] text-[#5e2340]"
+                    : "border-[var(--border-soft)] text-[var(--text-secondary)]"
+                )}
+              >
+                {WEEKDAY_SHORT_LABELS[wd]}
+              </button>
+            ))}
+            <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--status-rest)] text-[var(--status-rest-ink)]">
+              Sun: Rest Day
+            </span>
+          </div>
+        ) : null}
       </Card>
 
       {/* Activity List with Drag-and-Drop Reordering */}
+      {routineTab === "activities" ? (
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-base text-[var(--text-main)]">
@@ -569,8 +608,8 @@ export default function RoutinePage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => handleDelete(act)}
-                      title="Archive activity"
+                      onClick={() => setDeleteTarget(act)}
+                      title="Delete activity"
                     >
                       <Trash2 className="w-3.5 h-3.5 text-[#c84e69]" />
                     </Button>
@@ -581,8 +620,10 @@ export default function RoutinePage() {
           </div>
         )}
       </Card>
+      ) : null}
 
       {/* Routine Templates Section */}
+      {routineTab === "templates" ? (
       <Card className="space-y-4">
         <div>
           <h2 className="font-semibold text-base text-[var(--text-main)]">
@@ -654,6 +695,33 @@ export default function RoutinePage() {
           ))}
         </div>
       </Card>
+      ) : null}
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={`Delete "${deleteTarget?.title ?? ""}"?`}
+        subtitle="Past records remain intact, while upcoming schedules for this activity will be removed."
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setDeleteTarget(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={() => deleteTarget && void handleDelete(deleteTarget)}
+          >
+            <Trash2 className="w-4 h-4" />
+            Confirm Delete
+          </Button>
+        </div>
+      </Modal>
 
       {/* Activity Editor Modal */}
       <Modal

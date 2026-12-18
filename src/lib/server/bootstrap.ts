@@ -4,9 +4,12 @@ import {
   INITIAL_CATEGORIES,
   INITIAL_ROUTINE_TEMPLATES,
 } from "@/lib/domain/seed";
-import { ACTIVE_WEEKDAYS, addDaysToDateKey } from "@/lib/domain/sunday";
+import { ACTIVE_WEEKDAYS, addDaysToDateKey, isSundayDateKey } from "@/lib/domain/sunday";
 import { getTodayDateKey } from "@/lib/domain/timezone";
-import { materializeSchedulesForDates } from "./schedules";
+import {
+  autoLockExpiredSchedules,
+  materializeSchedulesForDates,
+} from "./schedules";
 
 export async function ensureUserBootstrapped(
   supabase: SupabaseClient,
@@ -22,10 +25,24 @@ export async function ensureUserBootstrapped(
   if (existingProfile?.onboarding_completed) {
     const tz = existingProfile.timezone || "Asia/Kolkata";
     const today = getTodayDateKey(tz);
-    const weekWindow = Array.from({ length: 7 }, (_, i) =>
-      addDaysToDateKey(today, i)
-    );
-    await materializeSchedulesForDates(supabase, user.id, weekWindow, tz);
+
+    // Fast path: only materialize if today (Mon-Sat) has no schedules yet
+    if (!isSundayDateKey(today)) {
+      const { count } = await supabase
+        .from("activity_schedules")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("scheduled_date", today);
+
+      if (!count || count === 0) {
+        const weekWindow = Array.from({ length: 7 }, (_, i) =>
+          addDaysToDateKey(today, i)
+        );
+        await materializeSchedulesForDates(supabase, user.id, weekWindow, tz);
+      }
+    }
+
+    await autoLockExpiredSchedules(supabase, user.id, tz);
     return { timezone: tz };
   }
 

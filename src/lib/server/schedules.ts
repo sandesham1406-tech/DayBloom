@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { planReminderJobsForSchedule } from "@/lib/domain/reminders";
+import { getTaskLockStatus } from "@/lib/domain/schedule";
 import { calculateDailyProductivity, DEFAULT_PRIORITY_WEIGHTS } from "@/lib/domain/scoring";
 import {
   filterMonToSatDates,
@@ -254,3 +255,96 @@ export async function recalculateAndSaveDailyProductivity(
 
   return snapshot;
 }
+
+/**
+ * Finds pending schedules whose start->end + 30-min update buffer has expired
+ * and locks them cleanly as 'missed' with reason 'Not updated within time window'.
+ */
+export async function autoLockExpiredSchedules(
+  supabase: SupabaseClient,
+  userId: string,
+  timezone: string
+): Promise<number> {
+  const today = getTodayDateKey(timezone);
+  const nowMinutes = getNowMinutesInTimezone(timezone);
+
+  const { data: pendingRows } = await supabase
+    .from("activity_schedules")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("status", "pending")
+    .lte("scheduled_date", today);
+
+  const expired = ((pendingRows ?? []) as ActivitySchedule[]).filter(
+    (s) =>
+      !isSundayDateKey(s.scheduled_date) &&
+      getTaskLockStatus(s, today, nowMinutes).shouldAutoMarkMissed
+  );
+
+  if (expired.length === 0) return 0;
+
+  const expiredIds = expired.map((s) => s.id);
+  const nowIso = new Date().toISOString();
+
+  await Promise.all([
+    supabase
+      .from("activity_schedules")
+      .update({ status: "missed" })
+      .in("id", expiredIds)
+      .eq("user_id", userId),
+    supabase.from("activity_completions").upsert(
+      expired.map((s) => ({
+        user_id: userId,
+        schedule_id: s.id,
+        activity_id: s.activity_id,
+        scheduled_date: s.scheduled_date,
+        status: "missed",
+        completion_pct: 0,
+      })),
+      { onConflict: "schedule_id" }
+    ),
+    supabase.from("missed_activity_reasons").upsert(
+      expired.map((s) => ({
+        user_id: userId,
+        schedule_id: s.id,
+        activity_id: s.activity_id,
+        scheduled_date: s.scheduled_date,
+        scheduled_start: s.start_time,
+        scheduled_end: s.end_time,
+        reason_category: "Not updated within time window",
+        written_explanation:
+          "Automatically locked as missed because it was not updated within the 30-minute window.",
+        rescheduled: false,
+        recorded_at: nowIso,
+      })),
+      { onConflict: "schedule_id" }
+    ),
+    supabase.from("activity_history").insert(
+      expired.map((s) => ({
+        user_id: userId,
+        schedule_id: s.id,
+        activity_id: s.activity_id,
+        scheduled_date: s.scheduled_date,
+        action: "auto_locked_missed",
+        previous_status: "pending",
+        new_status: "missed",
+        note: "Auto-locked after 30-minute update buffer closed.",
+      }))
+    ),
+    supabase
+      .from("notification_jobs")
+      .update({ status: "cancelled" })
+      .in("schedule_id", expiredIds)
+      .eq("status", "pending"),
+  ]);
+
+  const affectedDates = Array.from(new Set(expired.map((s) => s.scheduled_date)));
+  await Promise.all(
+    affectedDates.map((dk) =>
+      recalculateAndSaveDailyProductivity(supabase, userId, dk, timezone)
+    )
+  );
+
+  return expired.length;
+}
+

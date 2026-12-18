@@ -5,10 +5,12 @@ import {
   AlertTriangle,
   Bell,
   CheckCircle2,
+  Heart,
   MessageCircle,
   Send,
   Trash2,
 } from "lucide-react";
+import { getMorningQuoteForDate } from "@/lib/domain/quotes";
 import { useDayBloom } from "@/components/providers/DayBloomProvider";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
@@ -20,6 +22,7 @@ export default function NotificationsPage() {
     inAppNotifications,
     notificationLogs,
     whatsappEnv,
+    todayDateKey,
     refreshAll,
     showToast,
   } = useDayBloom();
@@ -58,6 +61,12 @@ export default function NotificationsPage() {
   const [dailySummary, setDailySummary] = useState(
     notificationPrefs?.daily_summary_enabled ?? true
   );
+  const [morningQuoteEnabled, setMorningQuoteEnabled] = useState(
+    notificationPrefs?.morning_quote_enabled ?? true
+  );
+  const [morningQuoteTime, setMorningQuoteTime] = useState(
+    notificationPrefs?.morning_quote_time?.slice(0, 5) ?? "06:00"
+  );
   const [saving, setSaving] = useState(false);
   const [testingWa, setTestingWa] = useState(false);
 
@@ -86,6 +95,8 @@ export default function NotificationsPage() {
         quiet_hours_end: `${quietEnd}:00`,
         overdue_nudge_enabled: overdueNudge,
         daily_summary_enabled: dailySummary,
+        morning_quote_enabled: morningQuoteEnabled,
+        morning_quote_time: `${morningQuoteTime}:00`,
         whatsapp_country_code: countryCode,
         whatsapp_number: phoneNumber.trim() || null,
         whatsapp_consent: consent,
@@ -162,17 +173,17 @@ export default function NotificationsPage() {
           <AlertTriangle className="w-5 h-5 text-[#9a6b0d] shrink-0 mt-0.5" />
           <div className="text-xs space-y-1">
             <p className="font-bold text-[var(--text-main)]">
-              WhatsApp Provider Credentials Not Configured on Server Yet
+              WhatsApp Setup Needed on Render (No Provider Keys Yet)
             </p>
             <p className="text-[var(--text-secondary)] leading-relaxed">
-              DayBloom&apos;s Meta WhatsApp Cloud API (or Twilio) backend
-              dispatcher, cron scheduler (
-              <code className="font-mono">/api/cron/dispatch-reminders</code>),
-              and webhook handler are implemented, but{" "}
-              <code className="font-mono">WHATSAPP_PHONE_NUMBER_ID</code> and{" "}
-              <code className="font-mono">WHATSAPP_ACCESS_TOKEN</code> are not
-              set in environment variables yet. In-app and browser fallback
-              notifications remain active below.
+              DayBloom&apos;s scheduler (<code className="font-mono">/api/cron/dispatch-reminders</code>)
+              and delivery logger are ready, but Render doesn&apos;t have WhatsApp
+              provider keys yet. <strong>Fastest free setup (Twilio Sandbox):</strong>{" "}
+              set <code className="font-mono">WHATSAPP_PROVIDER=twilio</code>,{" "}
+              <code className="font-mono">TWILIO_ACCOUNT_SID</code>,{" "}
+              <code className="font-mono">TWILIO_AUTH_TOKEN</code>, and{" "}
+              <code className="font-mono">TWILIO_WHATSAPP_FROM</code> in Render,
+              then schedule a 5-min ping on <code className="font-mono">cron-job.org</code>.
             </p>
           </div>
         </Card>
@@ -379,6 +390,32 @@ export default function NotificationsPage() {
                 />
                 Daily progress summary notification
               </label>
+
+              <div className="rounded-2xl bg-[#FCE4EF]/55 dark:bg-pink-950/25 border border-[#F6B6D2] p-3.5 space-y-2 mt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 font-semibold cursor-pointer text-[#5e2340] dark:text-pink-200">
+                    <input
+                      type="checkbox"
+                      checked={morningQuoteEnabled}
+                      onChange={(e) => setMorningQuoteEnabled(e.target.checked)}
+                      className="accent-[#F6B6D2]"
+                    />
+                    <Heart className="w-3.5 h-3.5 text-[#d86c97]" />
+                    Daily Morning Sweet Quote (Mon–Sat only)
+                  </label>
+                  <Input
+                    type="time"
+                    value={morningQuoteTime}
+                    onChange={(e) => setMorningQuoteTime(e.target.value)}
+                    className="w-28 h-8 text-xs"
+                  />
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] italic">
+                  Sample today:{" "}
+                  {getMorningQuoteForDate(todayDateKey) ??
+                    "Sunday Rest Day — no morning quote sent."}
+                </p>
+              </div>
             </div>
 
             <Button type="submit" disabled={saving}>

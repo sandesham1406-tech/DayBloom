@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getTaskLockStatus } from "@/lib/domain/schedule";
 import { isSundayDateKey } from "@/lib/domain/sunday";
+import {
+  formatTimeDisplay,
+  getNowMinutesInTimezone,
+  getTodayDateKey,
+  minutesToTimeString,
+} from "@/lib/domain/timezone";
 import { requireAuthenticatedUser } from "@/lib/server/auth";
 import {
   recalculateAndSaveDailyProductivity,
@@ -10,7 +17,7 @@ import { MISSED_REASON_CATEGORIES, type ActivitySchedule } from "@/types/daybloo
 
 const completionSchema = z.object({
   schedule_id: z.string().uuid(),
-  status: z.enum(["pending", "completed", "partially_completed", "missed"]),
+  status: z.enum(["completed", "partially_completed", "missed"]),
   completion_pct: z.number().min(0).max(100).optional(),
   completed_portion: z.string().trim().max(400).nullable().optional(),
   remaining_portion: z.string().trim().max(400).nullable().optional(),
@@ -22,7 +29,6 @@ const completionSchema = z.object({
   written_explanation: z.string().trim().max(1000).optional(),
   rescheduled: z.boolean().optional(),
   rescheduled_to_date: z.string().nullable().optional(),
-  is_undo: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -66,14 +72,27 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: schedule, error: schedError } = await auth.supabase
-    .from("activity_schedules")
-    .select("*")
-    .eq("id", input.schedule_id)
-    .eq("user_id", auth.user.id)
-    .single();
+  const [schedRes, profileRes, settingsRes] = await Promise.all([
+    auth.supabase
+      .from("activity_schedules")
+      .select("*")
+      .eq("id", input.schedule_id)
+      .eq("user_id", auth.user.id)
+      .single(),
+    auth.supabase
+      .from("user_profiles")
+      .select("timezone")
+      .eq("user_id", auth.user.id)
+      .maybeSingle(),
+    auth.supabase
+      .from("user_settings")
+      .select("clock_format")
+      .eq("user_id", auth.user.id)
+      .maybeSingle(),
+  ]);
 
-  if (schedError || !schedule) {
+  const schedule = schedRes.data as ActivitySchedule | null;
+  if (schedRes.error || !schedule) {
     return NextResponse.json({ error: "Schedule item not found" }, { status: 404 });
   }
 
@@ -84,7 +103,49 @@ export async function POST(request: Request) {
     );
   }
 
-  const previousStatus = schedule.status;
+  // Permanent lock after confirmation
+  if (schedule.status !== "pending") {
+    return NextResponse.json(
+      {
+        error:
+          "This activity is already confirmed and locked. Confirmed statuses cannot be changed.",
+      },
+      { status: 409 }
+    );
+  }
+
+  const timezone = profileRes.data?.timezone ?? "Asia/Kolkata";
+  const clockFormat =
+    (settingsRes.data?.clock_format as "12h" | "24h" | undefined) ?? "12h";
+  const today = getTodayDateKey(timezone);
+  const nowMinutes = getNowMinutesInTimezone(timezone);
+
+  // Time-window lock enforcement (unlocks at start_time, locks 30m after end_time)
+  const lockStatus = getTaskLockStatus(schedule, today, nowMinutes);
+  if (lockStatus.reason === "not_started_yet") {
+    const unlockStr =
+      lockStatus.unlocksAtMinutes !== null
+        ? formatTimeDisplay(
+            minutesToTimeString(lockStatus.unlocksAtMinutes),
+            clockFormat
+          )
+        : "its scheduled time";
+    return NextResponse.json(
+      { error: `This activity is locked until ${unlockStr}.` },
+      { status: 409 }
+    );
+  }
+
+  if (lockStatus.shouldAutoMarkMissed) {
+    return NextResponse.json(
+      {
+        error:
+          "The 30-minute update window has closed. This activity is locked as missed.",
+      },
+      { status: 409 }
+    );
+  }
+
   const nowIso = new Date().toISOString();
   const completionPct =
     input.status === "completed"
@@ -93,57 +154,57 @@ export async function POST(request: Request) {
       ? input.completion_pct ?? 50
       : 0;
 
-  // 1. Update schedule status
-  const { data: updatedSchedule, error: updateSchedErr } = await auth.supabase
-    .from("activity_schedules")
-    .update({ status: input.status })
-    .eq("id", schedule.id)
-    .eq("user_id", auth.user.id)
-    .select("*")
-    .single();
+  // 1. Update schedule + upsert completion in parallel
+  const [updateSchedRes, compRes] = await Promise.all([
+    auth.supabase
+      .from("activity_schedules")
+      .update({ status: input.status })
+      .eq("id", schedule.id)
+      .eq("user_id", auth.user.id)
+      .select("*")
+      .single(),
+    auth.supabase
+      .from("activity_completions")
+      .upsert(
+        {
+          user_id: auth.user.id,
+          schedule_id: schedule.id,
+          activity_id: schedule.activity_id,
+          scheduled_date: schedule.scheduled_date,
+          status: input.status,
+          completion_pct: completionPct,
+          completed_portion:
+            input.status === "partially_completed"
+              ? input.completed_portion ?? null
+              : null,
+          remaining_portion:
+            input.status === "partially_completed"
+              ? input.remaining_portion ?? null
+              : null,
+          notes: input.notes ?? null,
+          actual_duration_minutes:
+            input.actual_duration_minutes ??
+            (input.status === "completed" ? schedule.duration_minutes : null),
+          completed_at: input.status === "completed" ? nowIso : null,
+        },
+        { onConflict: "schedule_id" }
+      )
+      .select("*")
+      .single(),
+  ]);
 
-  if (updateSchedErr || !updatedSchedule) {
+  if (updateSchedRes.error || !updateSchedRes.data) {
     return NextResponse.json(
-      { error: updateSchedErr?.message ?? "Failed to update schedule" },
+      { error: updateSchedRes.error?.message ?? "Failed to update schedule" },
       { status: 400 }
     );
   }
 
-  // 2. Upsert activity_completions
-  const { data: completionRow, error: compErr } = await auth.supabase
-    .from("activity_completions")
-    .upsert(
-      {
-        user_id: auth.user.id,
-        schedule_id: schedule.id,
-        activity_id: schedule.activity_id,
-        scheduled_date: schedule.scheduled_date,
-        status: input.status,
-        completion_pct: completionPct,
-        completed_portion:
-          input.status === "partially_completed"
-            ? input.completed_portion ?? null
-            : null,
-        remaining_portion:
-          input.status === "partially_completed"
-            ? input.remaining_portion ?? null
-            : null,
-        notes: input.notes ?? null,
-        actual_duration_minutes:
-          input.actual_duration_minutes ??
-          (input.status === "completed" ? schedule.duration_minutes : null),
-        completed_at: input.status === "completed" ? nowIso : null,
-      },
-      { onConflict: "schedule_id" }
-    )
-    .select("*")
-    .single();
-
-  if (compErr) {
-    return NextResponse.json({ error: compErr.message }, { status: 400 });
+  if (compRes.error) {
+    return NextResponse.json({ error: compRes.error.message }, { status: 400 });
   }
 
-  // 3. Handle missed_activity_reasons
+  // 2. Missed reason (if missed) + audit history + cancel pending reminders + productivity recalc
   let missedReasonRow = null;
   if (input.status === "missed") {
     const { data: reasonData, error: reasonErr } = await auth.supabase
@@ -152,7 +213,7 @@ export async function POST(request: Request) {
         {
           user_id: auth.user.id,
           schedule_id: schedule.id,
-          completion_id: completionRow?.id ?? null,
+          completion_id: compRes.data?.id ?? null,
           activity_id: schedule.activity_id,
           scheduled_date: schedule.scheduled_date,
           scheduled_start: schedule.start_time,
@@ -172,74 +233,54 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: reasonErr.message }, { status: 400 });
     }
     missedReasonRow = reasonData;
-  } else {
-    // If status changed away from missed (e.g. undo or corrected), remove active missed record
-    await auth.supabase
-      .from("missed_activity_reasons")
-      .delete()
-      .eq("schedule_id", schedule.id)
-      .eq("user_id", auth.user.id);
   }
 
-  // 4. Append immutable audit entry to activity_history
-  await auth.supabase.from("activity_history").insert({
-    user_id: auth.user.id,
-    schedule_id: schedule.id,
-    activity_id: schedule.activity_id,
-    scheduled_date: schedule.scheduled_date,
-    action: input.is_undo ? "undo_status_change" : "status_updated",
-    previous_status: previousStatus,
-    new_status: input.status,
-    previous_payload: { status: previousStatus },
-    new_payload: {
-      status: input.status,
-      completion_pct: completionPct,
-      reason_category: input.reason_category ?? null,
-      written_explanation: input.written_explanation ?? null,
-    },
-    note: input.is_undo
-      ? `Reverted status from ${previousStatus} back to ${input.status}`
-      : `Updated status to ${input.status}`,
-  });
-
-  // 5. Sync notification jobs (cancels reminders if completed/missed, restores if undone to pending)
-  const [{ data: profile }, { data: settings }] = await Promise.all([
+  const [historyRes, snapshot] = await Promise.all([
     auth.supabase
-      .from("user_profiles")
-      .select("timezone")
-      .eq("user_id", auth.user.id)
-      .maybeSingle(),
-    auth.supabase
-      .from("user_settings")
-      .select("clock_format")
-      .eq("user_id", auth.user.id)
-      .maybeSingle(),
+      .from("activity_history")
+      .insert({
+        user_id: auth.user.id,
+        schedule_id: schedule.id,
+        activity_id: schedule.activity_id,
+        scheduled_date: schedule.scheduled_date,
+        action: "status_confirmed_locked",
+        previous_status: "pending",
+        new_status: input.status,
+        previous_payload: { status: "pending" },
+        new_payload: {
+          status: input.status,
+          completion_pct: completionPct,
+          reason_category: input.reason_category ?? null,
+          written_explanation: input.written_explanation ?? null,
+        },
+        note: `Confirmed & locked status as ${input.status}`,
+      })
+      .select("*")
+      .single(),
+    recalculateAndSaveDailyProductivity(
+      auth.supabase,
+      auth.user.id,
+      schedule.scheduled_date,
+      timezone
+    ),
+    syncNotificationJobsForSchedule(
+      auth.supabase,
+      auth.user.id,
+      updateSchedRes.data as ActivitySchedule,
+      timezone,
+      clockFormat
+    ),
   ]);
 
-  const timezone = profile?.timezone ?? "Asia/Kolkata";
-  const clockFormat =
-    (settings?.clock_format as "12h" | "24h" | undefined) ?? "12h";
-
-  await syncNotificationJobsForSchedule(
-    auth.supabase,
-    auth.user.id,
-    updatedSchedule as ActivitySchedule,
-    timezone,
-    clockFormat
-  );
-
-  // 6. Recalculate and persist daily_productivity snapshot
-  const snapshot = await recalculateAndSaveDailyProductivity(
-    auth.supabase,
-    auth.user.id,
-    schedule.scheduled_date,
-    timezone
-  );
-
   return NextResponse.json({
-    schedule: updatedSchedule,
-    completion: completionRow,
+    schedule: {
+      ...(updateSchedRes.data as ActivitySchedule),
+      completion: compRes.data,
+      missed_reason: missedReasonRow,
+    },
+    completion: compRes.data,
     missed_reason: missedReasonRow,
+    history_entry: historyRes.data ?? null,
     daily_productivity: snapshot,
   });
 }

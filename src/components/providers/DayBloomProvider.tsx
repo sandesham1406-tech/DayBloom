@@ -21,7 +21,6 @@ import type {
   Activity,
   ActivityHistoryEntry,
   ActivitySchedule,
-  ActivityStatus,
   Category,
   InAppNotification,
   MissedActivityReason,
@@ -35,7 +34,7 @@ import type {
 
 export interface CompletionPayload {
   schedule_id: string;
-  status: Exclude<ActivityStatus, "cancelled">;
+  status: "completed" | "partially_completed" | "missed";
   completion_pct?: number;
   completed_portion?: string | null;
   remaining_portion?: string | null;
@@ -45,14 +44,12 @@ export interface CompletionPayload {
   written_explanation?: string;
   rescheduled?: boolean;
   rescheduled_to_date?: string | null;
-  is_undo?: boolean;
 }
 
-export interface UndoState {
-  scheduleId: string;
-  title: string;
-  previousStatus: Exclude<ActivityStatus, "cancelled">;
-  newStatus: Exclude<ActivityStatus, "cancelled">;
+export interface AlertBannerState {
+  id: number;
+  message: string;
+  type: "success" | "error" | "info" | "warning";
 }
 
 interface DayBloomContextValue {
@@ -79,14 +76,15 @@ interface DayBloomContextValue {
   isSundayToday: boolean;
   clockParts: ReturnType<typeof getCurrentClockParts>;
   isLoading: boolean;
-  toast: { message: string; type: "success" | "error" | "info" } | null;
-  undoState: UndoState | null;
-  showToast: (message: string, type?: "success" | "error" | "info") => void;
+  toast: AlertBannerState | null;
+  dismissToast: () => void;
+  showToast: (
+    message: string,
+    type?: "success" | "error" | "info" | "warning"
+  ) => void;
   refreshAll: () => Promise<void>;
   ensureScheduleWindow: (start: string, end: string) => Promise<void>;
   updateCompletion: (payload: CompletionPayload) => Promise<boolean>;
-  undoLastChange: () => Promise<void>;
-  dismissUndo: () => void;
 }
 
 const DayBloomContext = createContext<DayBloomContextValue | null>(null);
@@ -147,28 +145,31 @@ export function DayBloomProvider({
   );
   const [whatsappEnv] = useState(initialData.whatsappEnv);
   const [isLoading, setIsLoading] = useState(false);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error" | "info";
-  } | null>(null);
-  const [undoState, setUndoState] = useState<UndoState | null>(null);
+  const [toast, setToast] = useState<AlertBannerState | null>(null);
   const [now, setNow] = useState(() => new Date());
   const loadedWindowsRef = useRef<Set<string>>(new Set());
+  const lastLocalWriteRef = useRef<number>(0);
 
   const timezone = profile?.timezone || "Asia/Kolkata";
   const clockFormat = settings?.clock_format || "12h";
 
+  const dismissToast = useCallback(() => setToast(null), []);
+
   const showToast = useCallback(
-    (message: string, type: "success" | "error" | "info" = "success") => {
-      setToast({ message, type });
+    (
+      message: string,
+      type: "success" | "error" | "info" | "warning" = "success"
+    ) => {
+      const id = Date.now();
+      setToast({ id, message, type });
       setTimeout(() => {
-        setToast((curr) => (curr?.message === message ? null : curr));
-      }, 3800);
+        setToast((curr) => (curr?.id === id ? null : curr));
+      }, 4500);
     },
     []
   );
 
-  // Live clock tick every second
+  // Live clock tick every 1 second for live display & buffer lock checks
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
@@ -348,10 +349,15 @@ export function DayBloomProvider({
     []
   );
 
-  // Supabase Realtime subscription for multi-device / instant sync
+  // Supabase Realtime subscription (ignores self-initiated mutations within 2.5s)
   useEffect(() => {
     if (!getSupabaseEnv().isConfigured) return;
     const supabase = createClient();
+    const handleRemoteChange = () => {
+      if (Date.now() - lastLocalWriteRef.current < 2500) return;
+      void refreshAll();
+    };
+
     const channel = supabase
       .channel(`daybloom-realtime-${initialData.userId}`)
       .on(
@@ -362,21 +368,7 @@ export function DayBloomProvider({
           table: "activity_schedules",
           filter: `user_id=eq.${initialData.userId}`,
         },
-        () => {
-          void refreshAll();
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "activity_completions",
-          filter: `user_id=eq.${initialData.userId}`,
-        },
-        () => {
-          void refreshAll();
-        }
+        handleRemoteChange
       )
       .on(
         "postgres_changes",
@@ -386,9 +378,7 @@ export function DayBloomProvider({
           table: "in_app_notifications",
           filter: `user_id=eq.${initialData.userId}`,
         },
-        () => {
-          void refreshAll();
-        }
+        handleRemoteChange
       )
       .subscribe();
 
@@ -397,16 +387,38 @@ export function DayBloomProvider({
     };
   }, [initialData.userId, refreshAll]);
 
+  // Periodically auto-lock expired 30-min buffers on the server
+  useEffect(() => {
+    const id = setInterval(() => {
+      void fetch("/api/schedules/auto-lock", { method: "POST" })
+        .then((r) => r.json())
+        .then((json: { lockedCount?: number }) => {
+          if (json?.lockedCount && json.lockedCount > 0) {
+            void refreshAll();
+          }
+        })
+        .catch(() => null);
+    }, 60_000);
+    return () => clearInterval(id);
+  }, [refreshAll]);
+
   const updateCompletion = useCallback(
     async (payload: CompletionPayload): Promise<boolean> => {
       const target = schedules.find((s) => s.id === payload.schedule_id);
       if (!target) return false;
 
-      const previousSnapshot = [...schedules];
-      const previousStatus =
-        target.status === "cancelled" ? "pending" : target.status;
+      if (target.status !== "pending") {
+        showToast(
+          `"${target.title_snapshot}" is already locked and cannot be changed.`,
+          "warning"
+        );
+        return false;
+      }
 
-      // Optimistic update (reverted cleanly if DB call fails)
+      const previousSnapshot = [...schedules];
+      lastLocalWriteRef.current = Date.now();
+
+      // Instant optimistic UI update
       setSchedules((prev) =>
         prev.map((item) =>
           item.id === payload.schedule_id
@@ -446,41 +458,41 @@ export function DayBloomProvider({
         body: JSON.stringify(payload),
       });
 
-      const json = await res.json().catch(() => ({}));
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        schedule?: ActivitySchedule;
+        missed_reason?: MissedActivityReason | null;
+        history_entry?: ActivityHistoryEntry | null;
+      };
+
       if (!res.ok) {
         setSchedules(previousSnapshot);
         showToast(json.error ?? "Could not save activity update.", "error");
         return false;
       }
 
-      if (!payload.is_undo && previousStatus !== payload.status) {
-        setUndoState({
-          scheduleId: target.id,
-          title: target.title_snapshot,
-          previousStatus,
-          newStatus: payload.status,
-        });
+      // Sync exact server response locally without firing 11 extra refresh queries
+      if (json.schedule) {
+        setSchedules((prev) =>
+          prev.map((item) =>
+            item.id === json.schedule!.id ? json.schedule! : item
+          )
+        );
+      }
+      if (json.missed_reason) {
+        setMissedReasons((prev) => [
+          json.missed_reason!,
+          ...prev.filter((r) => r.id !== json.missed_reason!.id),
+        ]);
+      }
+      if (json.history_entry) {
+        setHistory((prev) => [json.history_entry!, ...prev]);
       }
 
-      await refreshAll();
       return true;
     },
-    [refreshAll, schedules, showToast]
+    [schedules, showToast]
   );
-
-  const undoLastChange = useCallback(async () => {
-    if (!undoState) return;
-    const state = undoState;
-    setUndoState(null);
-    await updateCompletion({
-      schedule_id: state.scheduleId,
-      status: state.previousStatus,
-      is_undo: true,
-    });
-    showToast(`Reverted "${state.title}" back to ${state.previousStatus}.`, "info");
-  }, [showToast, undoState, updateCompletion]);
-
-  const dismissUndo = useCallback(() => setUndoState(null), []);
 
   const value: DayBloomContextValue = {
     userId: initialData.userId,
@@ -502,13 +514,11 @@ export function DayBloomProvider({
     clockParts,
     isLoading,
     toast,
-    undoState,
+    dismissToast,
     showToast,
     refreshAll,
     ensureScheduleWindow,
     updateCompletion,
-    undoLastChange,
-    dismissUndo,
   };
 
   return (

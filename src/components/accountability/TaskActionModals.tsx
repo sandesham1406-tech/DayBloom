@@ -1,11 +1,25 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, CalendarClock, Check, Clock, PieChart } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarClock,
+  Check,
+  Clock,
+  Lock,
+  PieChart,
+  XCircle,
+} from "lucide-react";
 import { isSundayDateKey } from "@/lib/domain/sunday";
 import { formatTimeDisplay } from "@/lib/domain/timezone";
 import { useDayBloom } from "@/components/providers/DayBloomProvider";
-import { Button, Input, Modal, Select, Textarea } from "@/components/ui/primitives";
+import {
+  Button,
+  Input,
+  Modal,
+  Select,
+  Textarea,
+} from "@/components/ui/primitives";
 import {
   MISSED_REASON_CATEGORIES,
   type ActivitySchedule,
@@ -64,7 +78,9 @@ export function TaskActionModals({
     });
     setSubmitting(false);
     if (ok) {
-      showToast(`Marked "${schedule.title_snapshot}" as completed!`);
+      showToast(
+        `"${schedule.title_snapshot}" confirmed as Completed and locked.`
+      );
       onClose();
     }
   }
@@ -83,7 +99,9 @@ export function TaskActionModals({
     });
     setSubmitting(false);
     if (ok) {
-      showToast(`Recorded ${partialPct}% progress on "${schedule.title_snapshot}".`);
+      showToast(
+        `Confirmed ${partialPct}% partial progress on "${schedule.title_snapshot}" (locked).`
+      );
       onClose();
     }
   }
@@ -93,7 +111,7 @@ export function TaskActionModals({
     if (!schedule) return;
     if (explanation.trim().length < 3) {
       setLocalError(
-        "Please write a brief explanation (at least 3 characters) before finalizing."
+        "Please write a brief explanation (at least 3 characters) before confirming."
       );
       return;
     }
@@ -125,7 +143,10 @@ export function TaskActionModals({
     }
     setSubmitting(false);
     if (ok) {
-      showToast(`Logged reflection for "${schedule.title_snapshot}".`, "info");
+      showToast(
+        `Confirmed missed reflection for "${schedule.title_snapshot}" (locked).`,
+        "info"
+      );
       onClose();
     }
   }
@@ -167,11 +188,11 @@ export function TaskActionModals({
       onClose={onClose}
       title={
         mode === "complete"
-          ? `Complete: ${schedule.title_snapshot}`
+          ? `Confirm Done: ${schedule.title_snapshot}`
           : mode === "partial"
-          ? `Partial Progress: ${schedule.title_snapshot}`
+          ? `Confirm Partial: ${schedule.title_snapshot}`
           : mode === "missed"
-          ? `Why was "${schedule.title_snapshot}" missed?`
+          ? `Confirm Missed: ${schedule.title_snapshot}`
           : `Reschedule: ${schedule.title_snapshot}`
       }
       subtitle={`${schedule.scheduled_date} · ${
@@ -184,14 +205,28 @@ export function TaskActionModals({
       }`}
     >
       {localError ? (
-        <div className="mb-4 flex items-center gap-2 rounded-2xl bg-[var(--status-missed)]/60 px-3.5 py-2.5 text-xs font-medium text-[var(--status-missed-ink)]">
+        <div className="mb-4 flex items-center gap-2 rounded-2xl bg-[var(--status-missed)]/75 px-3.5 py-2.5 text-xs font-medium text-[var(--status-missed-ink)]">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{localError}</span>
         </div>
       ) : null}
 
+      {mode !== "reschedule" ? (
+        <div className="mb-4 flex items-start gap-2 rounded-2xl bg-[#FCE4EF]/80 dark:bg-pink-950/30 border border-[#F6B6D2] px-3.5 py-2.5 text-xs text-[#6d1f42] dark:text-pink-200">
+          <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            <strong>Confirmation notice:</strong> Once you confirm this choice,
+            the task will be locked and cannot be changed later.
+          </span>
+        </div>
+      ) : null}
+
       {mode === "complete" && (
         <form onSubmit={handleComplete} className="space-y-4">
+          <p className="text-xs text-[var(--text-secondary)]">
+            Are you sure you want to mark <strong>{schedule.title_snapshot}</strong>{" "}
+            as <strong>Completed</strong>?
+          </p>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
               Actual duration spent (minutes, optional)
@@ -209,9 +244,9 @@ export function TaskActionModals({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" variant="softGreen" disabled={submitting}>
               <Check className="w-4 h-4" />
-              {submitting ? "Saving..." : "Confirm Completed"}
+              {submitting ? "Locking..." : "Confirm & Lock Done"}
             </Button>
           </div>
         </form>
@@ -236,7 +271,7 @@ export function TaskActionModals({
               step={5}
               value={partialPct}
               onChange={(e) => setPartialPct(Number(e.target.value))}
-              className="w-full accent-[#F8D98A]"
+              className="w-full accent-[#F6B6D2]"
             />
           </div>
           <div>
@@ -274,8 +309,8 @@ export function TaskActionModals({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? "Saving..." : "Save Partial Progress"}
+            <Button type="submit" variant="softYellow" disabled={submitting}>
+              {submitting ? "Locking..." : "Confirm & Lock Partial"}
             </Button>
           </div>
         </form>
@@ -283,11 +318,6 @@ export function TaskActionModals({
 
       {mode === "missed" && (
         <form onSubmit={handleMissed} className="space-y-4">
-          <div className="rounded-2xl bg-[var(--soft-pink)]/50 dark:bg-pink-950/20 border border-[var(--border-pink)] p-3 text-xs text-[var(--text-main)]">
-            A quick reflection is required before marking a task missed. Closing
-            this box keeps the task unresolved rather than falsely recording it.
-          </div>
-
           <div>
             <label className="block text-xs font-semibold text-[var(--text-main)] mb-1.5">
               Reason category *
@@ -298,7 +328,9 @@ export function TaskActionModals({
                 setReasonCategory(e.target.value as MissedReasonCategory)
               }
             >
-              {MISSED_REASON_CATEGORIES.map((cat) => (
+              {MISSED_REASON_CATEGORIES.filter(
+                (c) => c !== "Not updated within time window"
+              ).map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
@@ -324,7 +356,7 @@ export function TaskActionModals({
               type="checkbox"
               checked={rescheduleAfterMiss}
               onChange={(e) => setRescheduleAfterMiss(e.target.checked)}
-              className="rounded accent-[#87CEEB]"
+              className="rounded accent-[#F6B6D2]"
             />
             Also reschedule this activity to another working day (Mon–Sat)
           </label>
@@ -347,7 +379,8 @@ export function TaskActionModals({
               Keep Unresolved
             </Button>
             <Button type="submit" variant="softPink" disabled={submitting}>
-              {submitting ? "Saving..." : "Record Missed & Reason"}
+              <XCircle className="w-4 h-4" />
+              {submitting ? "Locking..." : "Confirm & Lock Missed"}
             </Button>
           </div>
         </form>

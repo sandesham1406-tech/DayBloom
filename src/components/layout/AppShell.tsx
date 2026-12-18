@@ -4,29 +4,29 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
+  AlertCircle,
+  AlertTriangle,
   BarChart3,
   Bell,
   CalendarDays,
   CheckCheck,
+  CheckCircle2,
   Clock,
   Flower2,
+  Info,
   LayoutDashboard,
   Lightbulb,
-  LineChart,
   ListChecks,
   LogOut,
   Menu,
   Moon,
-  RotateCcw,
   Settings,
   Sun,
-  TrendingUp,
   X,
-  AlertTriangle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDayBloom } from "@/components/providers/DayBloomProvider";
+import { FooterSignature } from "@/components/layout/FooterSignature";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/primitives";
 
@@ -35,9 +35,7 @@ const NAV_ITEMS = [
   { href: "/routine", label: "My Routine", icon: ListChecks },
   { href: "/timetable", label: "Timetable", icon: Clock },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/progress", label: "Daily Progress", icon: Activity },
-  { href: "/analytics/weekly", label: "Weekly Analytics", icon: LineChart },
-  { href: "/analytics/monthly", label: "Monthly Analytics", icon: BarChart3 },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/missed", label: "Missed & Reasons", icon: AlertTriangle },
   { href: "/insights", label: "Insights", icon: Lightbulb },
   { href: "/notifications", label: "Notifications", icon: Bell },
@@ -48,7 +46,7 @@ const MOBILE_PRIMARY = [
   { href: "/dashboard", label: "Today", icon: LayoutDashboard },
   { href: "/routine", label: "Routine", icon: ListChecks },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/analytics/weekly", label: "Analytics", icon: TrendingUp },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -60,9 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     inAppNotifications,
     refreshAll,
     toast,
-    undoState,
-    undoLastChange,
-    dismissUndo,
+    dismissToast,
   } = useDayBloom();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -97,11 +93,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)]">
+    <div className="min-h-screen flex text-[var(--foreground)]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[var(--border-soft)] bg-[var(--card)]/90 backdrop-blur-md z-30">
-        <div className="p-5 flex items-center gap-3 border-b border-[var(--border-soft)]">
-          <div className="w-10 h-10 rounded-2xl daybloom-gradient flex items-center justify-center shadow-sm">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[var(--border-soft)] bg-[var(--card)]/95 backdrop-blur-md z-30">
+        <div className="p-5 flex items-center gap-3 border-b border-[var(--border-soft)] bg-gradient-to-r from-[#FCE4EF]/55 to-[#EFF9FF]/60 dark:from-[#361e32] dark:to-[#1d2b3e]">
+          <div className="w-10 h-10 rounded-2xl daybloom-pill-gradient flex items-center justify-center shadow-sm">
             <Flower2 className="w-5 h-5 text-[#344054]" />
           </div>
           <div>
@@ -126,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all",
                   active
-                    ? "bg-gradient-to-r from-[#87CEEB]/30 to-[#FCE4EF]/70 text-[var(--text-main)] font-semibold shadow-2xs"
+                    ? "bg-gradient-to-r from-[#FCE4EF] to-[#E6F4FD] text-[#4e1d36] dark:from-[#4b2741] dark:to-[#203952] dark:text-white font-semibold shadow-2xs border border-[#F6B6D2]/60"
                     : "text-[var(--text-secondary)] hover:bg-[var(--muted)] hover:text-[var(--text-main)]"
                 )}
               >
@@ -180,9 +176,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Top Bar (Mobile/Tablet + Quick Actions) */}
-        <header className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 h-14 bg-[var(--background)]/85 backdrop-blur-md border-b border-[var(--border-soft)] lg:border-none">
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0 min-h-screen">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 h-14 bg-[var(--card)]/75 backdrop-blur-md border-b border-[var(--border-soft)] lg:border-none lg:bg-transparent">
           <div className="flex items-center gap-2.5 lg:hidden">
             <button
               type="button"
@@ -193,7 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="w-5 h-5" />
             </button>
             <Link href="/dashboard" className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-xl daybloom-gradient flex items-center justify-center">
+              <div className="w-7 h-7 rounded-xl daybloom-pill-gradient flex items-center justify-center">
                 <Flower2 className="w-4 h-4 text-[#344054]" />
               </div>
               <span className="font-bold text-sm">DayBloom</span>
@@ -232,9 +228,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 pb-24 lg:pb-10 pt-2 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-2 max-w-[1400px] w-full mx-auto">
           {children}
         </main>
+
+        <div className="pb-16 lg:pb-2">
+          <FooterSignature />
+        </div>
       </div>
 
       {/* Mobile Bottom Navigation */}
@@ -250,7 +250,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={cn(
                 "flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium",
                 active
-                  ? "text-[#1e3148] dark:text-[#87CEEB] font-semibold"
+                  ? "text-[#b63c73] dark:text-[#F6B6D2] font-semibold"
                   : "text-[var(--text-secondary)]"
               )}
             >
@@ -279,7 +279,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="relative w-72 max-w-[85vw] bg-[var(--card)] h-full p-5 flex flex-col z-10 shadow-2xl">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl daybloom-gradient flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl daybloom-pill-gradient flex items-center justify-center">
                   <Flower2 className="w-4 h-4 text-[#344054]" />
                 </div>
                 <span className="font-bold text-base">DayBloom</span>
@@ -295,7 +295,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex-1 overflow-y-auto space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active =
+                  pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={item.href}
@@ -304,7 +306,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className={cn(
                       "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
                       active
-                        ? "bg-[#87CEEB]/25 text-[var(--text-main)] font-semibold"
+                        ? "bg-gradient-to-r from-[#FCE4EF] to-[#EFF9FF] text-[#4e1d36] font-semibold"
                         : "text-[var(--text-secondary)]"
                     )}
                   >
@@ -341,7 +343,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={markAllRead}
-                    className="text-xs text-[#4b9ec4] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs text-[#c74f82] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
                     Mark read
@@ -360,7 +362,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex-1 overflow-y-auto py-3 space-y-2.5">
               {inAppNotifications.length === 0 ? (
                 <p className="text-xs text-[var(--text-secondary)] py-8 text-center">
-                  All caught up! Activity reminders and daily summaries appear here.
+                  All caught up! Activity reminders and morning notes appear here.
                 </p>
               ) : (
                 inAppNotifications.map((n) => (
@@ -370,7 +372,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       "rounded-2xl p-3 border text-xs transition-colors",
                       n.is_read
                         ? "border-[var(--border-soft)] bg-[var(--muted)]/40"
-                        : "border-[#87CEEB] bg-[#EFF9FF] dark:bg-sky-950/30"
+                        : "border-[#F6B6D2] bg-[#FCE4EF]/55 dark:bg-pink-950/25"
                     )}
                   >
                     <p className="font-semibold text-[var(--text-main)]">{n.title}</p>
@@ -383,7 +385,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/notifications"
               onClick={() => setNotifDrawerOpen(false)}
-              className="mt-2 text-center text-xs font-semibold text-[#4b9ec4] hover:underline py-2"
+              className="mt-2 text-center text-xs font-semibold text-[#c74f82] hover:underline py-2"
             >
               Manage WhatsApp & Notification Settings →
             </Link>
@@ -391,47 +393,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
 
-      {/* Floating Undo Banner & Toast */}
-      <div className="fixed bottom-20 lg:bottom-6 right-4 z-40 flex flex-col items-end gap-2 max-w-sm">
-        {undoState ? (
-          <div className="flex items-center gap-3 rounded-2xl bg-[var(--card)] border border-[#87CEEB] shadow-lg px-4 py-2.5 text-xs">
-            <span className="text-[var(--text-main)]">
-              Updated <strong>{undoState.title}</strong>
-            </span>
+      {/* Prominent Top-Center Action Alert Banner */}
+      {toast ? (
+        <div
+          role="alert"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md"
+        >
+          <div
+            className={cn(
+              "flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl border backdrop-blur-md",
+              toast.type === "error"
+                ? "bg-[var(--status-missed)] text-[var(--status-missed-ink)] border-[#e58fa3]"
+                : toast.type === "warning"
+                ? "bg-[var(--status-partial)] text-[var(--status-partial-ink)] border-[#e8c362]"
+                : toast.type === "info"
+                ? "bg-[var(--status-pending)] text-[var(--status-pending-ink)] border-[#7ecae9]"
+                : "bg-[var(--status-completed)] text-[var(--status-completed-ink)] border-[#8cd09c]"
+            )}
+          >
+            <div className="flex items-center gap-2.5">
+              {toast.type === "error" ? (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              ) : toast.type === "warning" ? (
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+              ) : toast.type === "info" ? (
+                <Info className="w-4 h-4 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              )}
+              <span>{toast.message}</span>
+            </div>
             <button
               type="button"
-              onClick={undoLastChange}
-              className="inline-flex items-center gap-1 font-semibold text-[#3182a8] hover:underline cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Undo
-            </button>
-            <button
-              type="button"
-              onClick={dismissUndo}
-              aria-label="Dismiss undo"
-              className="text-[var(--text-secondary)] hover:text-[var(--text-main)]"
+              onClick={dismissToast}
+              aria-label="Dismiss alert"
+              className="p-0.5 rounded-lg hover:bg-black/10 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-        ) : null}
-
-        {toast ? (
-          <div
-            className={cn(
-              "rounded-2xl px-4 py-2.5 text-xs font-semibold shadow-lg border",
-              toast.type === "error"
-                ? "bg-[var(--status-missed)] text-[var(--status-missed-ink)] border-[#e88ea2]"
-                : toast.type === "info"
-                ? "bg-[var(--status-pending)] text-[var(--status-pending-ink)] border-[#87CEEB]"
-                : "bg-[var(--status-completed)] text-[var(--status-completed-ink)] border-[#97d4a5]"
-            )}
-          >
-            {toast.message}
-          </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

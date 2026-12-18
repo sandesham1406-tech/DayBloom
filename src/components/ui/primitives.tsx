@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { X } from "lucide-react";
+import React, { useState } from "react";
+import { Eye, EyeOff, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ActivityStatus } from "@/types/daybloom";
 
@@ -25,7 +25,14 @@ export function Card({
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "softPink" | "ghost" | "danger";
+  variant?:
+    | "primary"
+    | "secondary"
+    | "softPink"
+    | "softGreen"
+    | "softYellow"
+    | "ghost"
+    | "danger";
   size?: "sm" | "md" | "lg";
 }
 
@@ -38,15 +45,19 @@ export function Button({
 }: ButtonProps) {
   const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
     primary:
-      "bg-[#87CEEB] hover:bg-[#6ec2e6] text-[#1e3148] font-semibold shadow-sm",
+      "bg-gradient-to-r from-[#F6B6D2] to-[#87CEEB] hover:brightness-95 text-[#2c3345] font-semibold shadow-sm",
     secondary:
       "bg-[var(--card)] hover:bg-[var(--muted)] text-[var(--text-main)] border border-[var(--border-soft)] font-medium",
     softPink:
-      "bg-[#FCE4EF] hover:bg-[#F6B6D2] text-[#5e2340] font-semibold border border-[#f5c7dc]",
+      "bg-[#FCE4EF] hover:bg-[#F6B6D2] text-[#6d1f42] font-semibold border border-[#f4b3d0]",
+    softGreen:
+      "bg-[#E3F6E8] hover:bg-[#B8E6C1] text-[#1e5b32] font-semibold border border-[#9fdcb0]",
+    softYellow:
+      "bg-[#FEF3D1] hover:bg-[#F8D98A] text-[#6b4e0b] font-semibold border border-[#f3cf75]",
     ghost:
       "bg-transparent hover:bg-[var(--muted)] text-[var(--text-secondary)] hover:text-[var(--text-main)]",
     danger:
-      "bg-[#F4A6B7] hover:bg-[#ee8fa5] text-[#6d192f] font-semibold",
+      "bg-[#F4A6B7] hover:bg-[#ee8fa5] text-[#6d192f] font-semibold border border-[#ea8da2]",
   };
 
   const sizes: Record<NonNullable<ButtonProps["size"]>, string> = {
@@ -58,7 +69,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#87CEEB]",
+        "inline-flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F6B6D2]",
         variants[variant],
         sizes[size],
         className
@@ -77,11 +88,39 @@ export function Input({
   return (
     <input
       className={cn(
-        "w-full h-10 rounded-xl border border-[var(--border-soft)] bg-[var(--card)] px-3.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#87CEEB]",
+        "w-full h-10 rounded-xl border border-[var(--border-soft)] bg-[var(--card)] px-3.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#F6B6D2]",
         className
       )}
       {...props}
     />
+  );
+}
+
+export function PasswordInput({
+  className,
+  ...props
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="relative">
+      <input
+        type={visible ? "text" : "password"}
+        className={cn(
+          "w-full h-10 rounded-xl border border-[var(--border-soft)] bg-[var(--card)] px-3.5 pr-10 text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#F6B6D2]",
+          className
+        )}
+        {...props}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Hide password" : "Show password"}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-main)] hover:bg-[var(--muted)] cursor-pointer"
+      >
+        {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+      </button>
+    </div>
   );
 }
 
@@ -92,7 +131,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "w-full rounded-xl border border-[var(--border-soft)] bg-[var(--card)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#87CEEB]",
+        "w-full rounded-xl border border-[var(--border-soft)] bg-[var(--card)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#F6B6D2]",
         className
       )}
       {...props}
@@ -108,7 +147,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "w-full h-10 rounded-xl border border-[var(--border-soft)] bg-[var(--card)] px-3 text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[#87CEEB]",
+        "w-full h-10 rounded-xl border border-[var(--border-soft)] bg-[var(--card)] px-3 text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[#F6B6D2]",
         className
       )}
       {...props}
@@ -132,7 +171,7 @@ export function StatusBadge({
     },
     missed: {
       bg: "bg-[var(--status-missed)] text-[var(--status-missed-ink)]",
-      label: "Not Completed",
+      label: "Missed",
     },
     partially_completed: {
       bg: "bg-[var(--status-partial)] text-[var(--status-partial-ink)]",
@@ -186,8 +225,8 @@ export function ProgressRing({
       <svg width={size} height={size} className="-rotate-90">
         <defs>
           <linearGradient id="daybloomRing" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#87CEEB" />
-            <stop offset="100%" stopColor="#F6B6D2" />
+            <stop offset="0%" stopColor="#F6B6D2" />
+            <stop offset="100%" stopColor="#87CEEB" />
           </linearGradient>
         </defs>
         <circle
@@ -242,7 +281,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}

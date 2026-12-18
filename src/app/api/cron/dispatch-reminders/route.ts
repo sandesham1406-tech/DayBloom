@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
+import { getMorningQuoteForDate } from "@/lib/domain/quotes";
 import { getNextRetryTimestamp, isWithinQuietHours } from "@/lib/domain/reminders";
 import { isSundayDateKey } from "@/lib/domain/sunday";
-import { formatTimeDisplay, getNowMinutesInTimezone } from "@/lib/domain/timezone";
+import {
+  formatTimeDisplay,
+  getNowMinutesInTimezone,
+  getTodayDateKey,
+  timeStringToMinutes,
+} from "@/lib/domain/timezone";
+import { autoLockExpiredSchedules } from "@/lib/server/schedules";
 import { normalizeWhatsAppNumber, sendWhatsAppMessage } from "@/lib/server/whatsapp";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
@@ -269,5 +276,97 @@ async function handleDispatch(request: Request) {
     sent,
     skipped,
     failed,
+    ...(await runMorningQuotesAndAutoLocks(admin, now)),
   });
+}
+
+async function runMorningQuotesAndAutoLocks(
+  admin: NonNullable<ReturnType<typeof createAdminSupabaseClient>>,
+  now: Date
+) {
+  const { data: profiles } = await admin
+    .from("user_profiles")
+    .select(
+      "user_id, full_name, timezone, whatsapp_country_code, whatsapp_number, whatsapp_consent_at"
+    );
+
+  let quotesSent = 0;
+  let autoLocked = 0;
+
+  for (const profile of profiles ?? []) {
+    const tz = profile.timezone || "Asia/Kolkata";
+    const today = getTodayDateKey(tz, now);
+    if (isSundayDateKey(today)) continue;
+
+    // 1. Auto-lock expired 30-min buffers even when user hasn't opened browser
+    autoLocked += await autoLockExpiredSchedules(admin, profile.user_id, tz);
+
+    // 2. Daily sweet morning quote (Mon-Sat only)
+    const quote = getMorningQuoteForDate(today);
+    if (!quote) continue;
+
+    const { data: prefs } = await admin
+      .from("notification_preferences")
+      .select("*")
+      .eq("user_id", profile.user_id)
+      .maybeSingle();
+
+    if (prefs?.morning_quote_enabled === false) continue;
+
+    const nowMins = getNowMinutesInTimezone(tz, now);
+    const quoteTargetMins =
+      timeStringToMinutes(prefs?.morning_quote_time ?? "06:00:00") ?? 360;
+    if (nowMins < quoteTargetMins || nowMins > quoteTargetMins + 90) continue;
+
+    const dedupeKey = `morning_quote:${profile.user_id}:${today}`;
+    const { data: existingQuote } = await admin
+      .from("in_app_notifications")
+      .select("id")
+      .eq("dedupe_key", dedupeKey)
+      .maybeSingle();
+
+    if (existingQuote) continue;
+
+    await admin.from("in_app_notifications").insert({
+      user_id: profile.user_id,
+      type: "daily_summary",
+      title: "Morning Note from Dhaa 🩷",
+      body: quote,
+      action_url: "/dashboard",
+      dedupe_key: dedupeKey,
+    });
+
+    if (
+      prefs?.whatsapp_enabled &&
+      profile.whatsapp_number &&
+      profile.whatsapp_consent_at
+    ) {
+      const toE164 = normalizeWhatsAppNumber(
+        profile.whatsapp_country_code,
+        profile.whatsapp_number
+      );
+      const sendRes = await sendWhatsAppMessage({
+        toE164,
+        activityTitle: `Morning Note for ${profile.full_name}`,
+        timeText: quote,
+        fallbackBody: quote,
+        templateName: prefs.whatsapp_template_name,
+        templateLanguage: prefs.whatsapp_template_language,
+      });
+
+      await admin.from("notification_logs").insert({
+        user_id: profile.user_id,
+        channel: "whatsapp",
+        recipient: toE164,
+        template_name: "morning_sweet_quote",
+        status: sendRes.ok ? "sent" : sendRes.configured ? "failed" : "skipped",
+        provider_message_id: sendRes.providerMessageId ?? null,
+        error_message: sendRes.error ?? null,
+      });
+
+      if (sendRes.ok) quotesSent += 1;
+    }
+  }
+
+  return { quotesSent, autoLocked };
 }

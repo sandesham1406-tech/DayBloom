@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Copy, PieChart, XCircle } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ChevronRight, Copy, Lock, PieChart, XCircle } from "lucide-react";
+import { getTaskLockStatus } from "@/lib/domain/schedule";
 import {
   addDaysToDateKey,
   getIsoWeekday,
@@ -25,9 +26,9 @@ export default function CalendarPage() {
   const {
     schedules,
     todayDateKey,
+    nowMinutes,
     settings,
     ensureScheduleWindow,
-    updateCompletion,
     refreshAll,
     showToast,
   } = useDayBloom();
@@ -328,7 +329,9 @@ export default function CalendarPage() {
           </p>
         ) : (
           <div className="space-y-2.5">
-            {selectedSchedules.map((s) => (
+            {selectedSchedules.map((s) => {
+              const lock = getTaskLockStatus(s, todayDateKey, nowMinutes);
+              return (
               <div
                 key={s.id}
                 className="rounded-2xl border border-[var(--border-soft)] p-3.5 flex flex-wrap items-center justify-between gap-3"
@@ -355,48 +358,55 @@ export default function CalendarPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      updateCompletion({
-                        schedule_id: s.id,
-                        status: "completed",
-                      })
-                    }
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setModalTarget({ schedule: s, mode: "partial" })
-                    }
-                  >
-                    <PieChart className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="softPink"
-                    onClick={() =>
-                      setModalTarget({ schedule: s, mode: "missed" })
-                    }
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setModalTarget({ schedule: s, mode: "reschedule" })
-                    }
-                  >
-                    <CalendarClock className="w-3.5 h-3.5" />
-                  </Button>
+                  {lock.canInteract ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="softGreen"
+                        onClick={() =>
+                          setModalTarget({ schedule: s, mode: "complete" })
+                        }
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="softYellow"
+                        onClick={() =>
+                          setModalTarget({ schedule: s, mode: "partial" })
+                        }
+                      >
+                        <PieChart className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="softPink"
+                        onClick={() =>
+                          setModalTarget({ schedule: s, mode: "missed" })
+                        }
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          setModalTarget({ schedule: s, mode: "reschedule" })
+                        }
+                      >
+                        <CalendarClock className="w-3.5 h-3.5" />
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--muted)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
+                      <Lock className="w-3 h-3" />
+                      {lock.reason === "not_started_yet" ? "Upcoming" : "Locked"}
+                    </span>
+                  )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Card>

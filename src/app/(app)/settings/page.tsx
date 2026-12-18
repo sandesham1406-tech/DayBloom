@@ -8,7 +8,8 @@ import {
   AVAILABLE_ICON_NAMES,
   CategoryIcon,
 } from "@/components/ui/CategoryIcon";
-import { Button, Card, Input, Select } from "@/components/ui/primitives";
+import { Button, Card, Input, Modal, Select } from "@/components/ui/primitives";
+import type { Category } from "@/types/daybloom";
 
 const TIMEZONES = [
   "Asia/Kolkata",
@@ -27,7 +28,6 @@ export default function SettingsPage() {
 
   const [fullName, setFullName] = useState(profile?.full_name ?? "Bhondhuu");
   const [timezone, setTimezone] = useState(profile?.timezone ?? "Asia/Kolkata");
-  const [dhaLabel, setDhaLabel] = useState(profile?.dha_label ?? "Dhaa");
   const [dateFormat, setDateFormat] = useState(
     settings?.date_format ?? "DD MMM YYYY"
   );
@@ -40,10 +40,11 @@ export default function SettingsPage() {
   );
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Category creation state
+  // Category creation & deletion state
   const [newCatName, setNewCatName] = useState("");
-  const [newCatColor, setNewCatColor] = useState("#87CEEB");
+  const [newCatColor, setNewCatColor] = useState("#F6B6D2");
   const [newCatIcon, setNewCatIcon] = useState("Sparkles");
+  const [deleteCatTarget, setDeleteCatTarget] = useState<Category | null>(null);
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -54,7 +55,6 @@ export default function SettingsPage() {
       body: JSON.stringify({
         full_name: fullName.trim(),
         timezone,
-        dha_label: dhaLabel.trim(),
         date_format: dateFormat,
         clock_format: clockFormat,
         theme,
@@ -100,12 +100,17 @@ export default function SettingsPage() {
     showToast("Category updated.");
   }
 
-  async function handleDeleteCategory(id: string) {
-    await fetch(`/api/categories?id=${encodeURIComponent(id)}`, {
+  async function handleDeleteCategory(cat: Category) {
+    const res = await fetch(`/api/categories?id=${encodeURIComponent(cat.id)}`, {
       method: "DELETE",
     });
-    await refreshAll();
-    showToast("Category deleted.", "info");
+    if (res.ok) {
+      setDeleteCatTarget(null);
+      await refreshAll();
+      showToast(`Deleted category "${cat.name}".`, "info");
+    } else {
+      showToast("Failed to delete category.", "error");
+    }
   }
 
   async function sendPasswordReset() {
@@ -158,32 +163,20 @@ export default function SettingsPage() {
               <Input value={profile?.email ?? ""} disabled />
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Time Zone
-                </label>
-                <Select
-                  value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                >
-                  {TIMEZONES.map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Custom DHA Label
-                </label>
-                <Input
-                  value={dhaLabel}
-                  onChange={(e) => setDhaLabel(e.target.value)}
-                  placeholder="Dhaa"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Time Zone
+              </label>
+              <Select
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+              >
+                {TIMEZONES.map((tz) => (
+                  <option key={tz} value={tz}>
+                    {tz}
+                  </option>
+                ))}
+              </Select>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
@@ -261,7 +254,7 @@ export default function SettingsPage() {
           </Card>
 
           <Card className="space-y-3">
-            <h2 className="font-semibold text-base">Account & Data Exports</h2>
+            <h2 className="font-semibold text-base">Account & PDF Report</h2>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -272,14 +265,6 @@ export default function SettingsPage() {
                 <KeyRound className="w-4 h-4" />
                 Send Password Reset Email
               </Button>
-              <a
-                href={`/api/reports/export?format=csv&scope=monthly&date=${todayDateKey}`}
-              >
-                <Button type="button" size="sm" variant="secondary">
-                  <Download className="w-4 h-4" />
-                  Export Month CSV
-                </Button>
-              </a>
               <a
                 href={`/api/reports/export?format=pdf&scope=daily&date=${todayDateKey}`}
               >
@@ -372,7 +357,7 @@ export default function SettingsPage() {
                   {!cat.is_default ? (
                     <button
                       type="button"
-                      onClick={() => handleDeleteCategory(cat.id)}
+                      onClick={() => setDeleteCatTarget(cat)}
                       className="p-1.5 rounded-lg hover:bg-[var(--muted)] text-[#c84e69] cursor-pointer"
                       title="Delete custom category"
                     >
@@ -385,6 +370,33 @@ export default function SettingsPage() {
           </div>
         </Card>
       </div>
+
+      <Modal
+        open={Boolean(deleteCatTarget)}
+        onClose={() => setDeleteCatTarget(null)}
+        title={`Delete category "${deleteCatTarget?.name ?? ""}"?`}
+        subtitle="Existing historical snapshots remain untouched."
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setDeleteCatTarget(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={() =>
+              deleteCatTarget && void handleDeleteCategory(deleteCatTarget)
+            }
+          >
+            <Trash2 className="w-4 h-4" />
+            Confirm Delete
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

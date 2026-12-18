@@ -67,6 +67,8 @@ const patchNotificationsSchema = z.discriminatedUnion("action", [
     overdue_nudge_enabled: z.boolean().optional(),
     daily_summary_enabled: z.boolean().optional(),
     daily_summary_time: z.string().optional(),
+    morning_quote_enabled: z.boolean().optional(),
+    morning_quote_time: z.string().optional(),
     whatsapp_country_code: z.string().trim().min(1).max(6).optional(),
     whatsapp_number: z.string().trim().max(20).nullable().optional(),
     whatsapp_consent: z.boolean().optional(),
@@ -216,6 +218,10 @@ export async function POST(request: Request) {
     prefUpdates.daily_summary_enabled = input.daily_summary_enabled;
   if (input.daily_summary_time !== undefined)
     prefUpdates.daily_summary_time = input.daily_summary_time;
+  if (input.morning_quote_enabled !== undefined)
+    prefUpdates.morning_quote_enabled = input.morning_quote_enabled;
+  if (input.morning_quote_time !== undefined)
+    prefUpdates.morning_quote_time = input.morning_quote_time;
 
   if (Object.keys(prefUpdates).length > 0) {
     await auth.supabase

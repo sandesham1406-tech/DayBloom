@@ -1,5 +1,5 @@
 import { buildMonthlyAnalytics, buildWeeklyAnalytics } from "@/lib/domain/analytics";
-import { buildCsvReport, buildPdfReportBytes } from "@/lib/domain/exports";
+import { buildPdfReportBytes } from "@/lib/domain/exports";
 import { calculateDailyProductivity, DEFAULT_PRIORITY_WEIGHTS } from "@/lib/domain/scoring";
 import { getMonToSatWeekDates, getMonthWorkingAndRestDates } from "@/lib/domain/sunday";
 import { getNowMinutesInTimezone, getTodayDateKey } from "@/lib/domain/timezone";
@@ -11,7 +11,6 @@ export async function GET(request: Request) {
   if (auth.error) return auth.error;
 
   const { searchParams } = new URL(request.url);
-  const format = searchParams.get("format") === "csv" ? "csv" : "pdf";
   const scope = searchParams.get("scope") || "weekly";
   const dateParam = searchParams.get("date");
 
@@ -87,17 +86,6 @@ export async function GET(request: Request) {
     completion: (compMap.get(s.id) as ActivitySchedule["completion"]) ?? null,
     missed_reason: reasonMap.get(s.id) ?? null,
   }));
-
-  if (format === "csv") {
-    const csv = buildCsvReport(schedules, reasonList);
-    return new Response(csv, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="daybloom-${scope}-${start}.csv"`,
-      },
-    });
-  }
 
   const ctx = {
     todayDateKey: today,

@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { FooterSignature } from "@/components/layout/FooterSignature";
 import { getSupabaseEnv } from "@/lib/supabase/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -165,6 +166,7 @@ export default async function HomePage() {
           </div>
         </div>
       </main>
+      <FooterSignature />
     </div>
   );
 }

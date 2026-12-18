@@ -1156,3 +1156,104 @@ export function generateRuleBasedInsights(input: {
 
   return insights;
 }
+
+export interface YearlyMonthPoint {
+  monthKey: string;
+  monthLabel: string;
+  averagePct: number | null;
+  completedCount: number;
+  missedCount: number;
+  partialCount: number;
+  studyHours: number;
+  exerciseHours: number;
+}
+
+export interface YearlyAnalyticsResult {
+  year: string;
+  averagePct: number | null;
+  bestMonth: YearlyMonthPoint | null;
+  lowestMonth: YearlyMonthPoint | null;
+  totalCompleted: number;
+  totalMissed: number;
+  totalPartial: number;
+  totalStudyHours: number;
+  totalExerciseHours: number;
+  months: YearlyMonthPoint[];
+  categoryStats: CategoryStat[];
+  missedReasonStats: MissedReasonStat[];
+}
+
+const MONTH_SHORT_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function buildYearlyAnalytics(
+  year: string,
+  allSchedules: ActivitySchedule[],
+  allMissedReasons: MissedActivityReason[],
+  ctx: BuildAnalyticsContext
+): YearlyAnalyticsResult {
+  const yearSchedules = allSchedules.filter(
+    (s) => s.scheduled_date.startsWith(`${year}-`) && !isSundayDateKey(s.scheduled_date)
+  );
+  const yearReasons = allMissedReasons.filter(
+    (r) => r.scheduled_date.startsWith(`${year}-`) && !isSundayDateKey(r.scheduled_date)
+  );
+
+  const months: YearlyMonthPoint[] = MONTH_SHORT_NAMES.map((label, idx) => {
+    const mk = `${year}-${String(idx + 1).padStart(2, "0")}`;
+    const mData = buildMonthlyAnalytics(mk, yearSchedules, yearReasons, ctx);
+    return {
+      monthKey: mk,
+      monthLabel: label,
+      averagePct: mData.averagePct,
+      completedCount: mData.totalCompleted,
+      missedCount: mData.totalMissed,
+      partialCount: mData.totalPartial,
+      studyHours: mData.studyHours,
+      exerciseHours: mData.exerciseHours,
+    };
+  });
+
+  const activeMonths = months.filter((m) => m.averagePct !== null);
+  const averagePct =
+    activeMonths.length > 0
+      ? Math.round(
+          (activeMonths.reduce((a, m) => a + (m.averagePct ?? 0), 0) /
+            activeMonths.length) *
+            10
+        ) / 10
+      : null;
+
+  const sorted = [...activeMonths].sort(
+    (a, b) => (b.averagePct ?? 0) - (a.averagePct ?? 0)
+  );
+
+  return {
+    year,
+    averagePct,
+    bestMonth: sorted[0] ?? null,
+    lowestMonth: sorted[sorted.length - 1] ?? null,
+    totalCompleted: months.reduce((a, m) => a + m.completedCount, 0),
+    totalMissed: months.reduce((a, m) => a + m.missedCount, 0),
+    totalPartial: months.reduce((a, m) => a + m.partialCount, 0),
+    totalStudyHours:
+      Math.round(months.reduce((a, m) => a + m.studyHours, 0) * 10) / 10,
+    totalExerciseHours:
+      Math.round(months.reduce((a, m) => a + m.exerciseHours, 0) * 10) / 10,
+    months,
+    categoryStats: buildCategoryStats(yearSchedules),
+    missedReasonStats: buildMissedReasonStats(yearReasons),
+  };
+}

@@ -1,5 +1,8 @@
 import type { ActivitySchedule } from "@/types/daybloom";
+import { addDaysToDateKey } from "./sunday";
 import { timeStringToMinutes } from "./timezone";
+
+export const TASK_UPDATE_BUFFER_MINUTES = 30;
 
 export interface ScheduleSlotInput {
   id: string;
@@ -268,3 +271,155 @@ export function formatDurationLabel(minutes: number): string {
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
 }
+
+export interface TaskLockStatus {
+  isLocked: boolean;
+  canInteract: boolean;
+  reason:
+    | "confirmed"
+    | "not_started_yet"
+    | "buffer_expired"
+    | "unlocked";
+  unlocksAtMinutes: number | null;
+  locksAtMinutes: number | null;
+  minutesLeftInWindow: number | null;
+  shouldAutoMarkMissed: boolean;
+}
+
+export function getTaskLockStatus(
+  schedule: ActivitySchedule,
+  todayDateKey: string,
+  nowMinutes: number
+): TaskLockStatus {
+  if (schedule.status !== "pending") {
+    return {
+      isLocked: true,
+      canInteract: false,
+      reason: "confirmed",
+      unlocksAtMinutes: null,
+      locksAtMinutes: null,
+      minutesLeftInWindow: null,
+      shouldAutoMarkMissed: false,
+    };
+  }
+
+  if (schedule.scheduled_date > todayDateKey) {
+    return {
+      isLocked: true,
+      canInteract: false,
+      reason: "not_started_yet",
+      unlocksAtMinutes: timeStringToMinutes(schedule.start_time),
+      locksAtMinutes: null,
+      minutesLeftInWindow: null,
+      shouldAutoMarkMissed: false,
+    };
+  }
+
+  const startMin = timeStringToMinutes(schedule.start_time);
+  if (schedule.mode === "todo" || startMin === null) {
+    if (schedule.scheduled_date < todayDateKey) {
+      return {
+        isLocked: true,
+        canInteract: false,
+        reason: "buffer_expired",
+        unlocksAtMinutes: null,
+        locksAtMinutes: null,
+        minutesLeftInWindow: 0,
+        shouldAutoMarkMissed: true,
+      };
+    }
+    return {
+      isLocked: false,
+      canInteract: true,
+      reason: "unlocked",
+      unlocksAtMinutes: null,
+      locksAtMinutes: 1439,
+      minutesLeftInWindow: 1439 - nowMinutes,
+      shouldAutoMarkMissed: false,
+    };
+  }
+
+  const duration =
+    schedule.duration_minutes > 0
+      ? schedule.duration_minutes
+      : calculateDurationMinutes(
+          schedule.start_time,
+          schedule.end_time,
+          schedule.is_milestone
+        ).durationMinutes;
+
+  const isSleepMilestone =
+    startMin === 0 && schedule.title_snapshot.toLowerCase().includes("sleep");
+  const effectiveStart = isSleepMilestone ? 1440 : startMin;
+  const effectiveEnd =
+    schedule.is_milestone || duration === 0
+      ? effectiveStart
+      : effectiveStart + duration;
+  const lockAfter = effectiveEnd + TASK_UPDATE_BUFFER_MINUTES;
+
+  // Handle yesterday's late-night block whose 30-min buffer spills past midnight
+  if (schedule.scheduled_date < todayDateKey) {
+    const yesterdayKey = addDaysToDateKey(todayDateKey, -1);
+    if (
+      schedule.scheduled_date === yesterdayKey &&
+      lockAfter > 1440 &&
+      nowMinutes <= lockAfter - 1440
+    ) {
+      const remaining = lockAfter - 1440 - nowMinutes;
+      return {
+        isLocked: false,
+        canInteract: true,
+        reason: "unlocked",
+        unlocksAtMinutes: effectiveStart,
+        locksAtMinutes: lockAfter - 1440,
+        minutesLeftInWindow: remaining,
+        shouldAutoMarkMissed: false,
+      };
+    }
+    return {
+      isLocked: true,
+      canInteract: false,
+      reason: "buffer_expired",
+      unlocksAtMinutes: effectiveStart,
+      locksAtMinutes: lockAfter,
+      minutesLeftInWindow: 0,
+      shouldAutoMarkMissed: true,
+    };
+  }
+
+  // Same day (today)
+  if (nowMinutes < effectiveStart) {
+    return {
+      isLocked: true,
+      canInteract: false,
+      reason: "not_started_yet",
+      unlocksAtMinutes: effectiveStart,
+      locksAtMinutes: lockAfter,
+      minutesLeftInWindow: null,
+      shouldAutoMarkMissed: false,
+    };
+  }
+
+  if (nowMinutes <= lockAfter) {
+    return {
+      isLocked: false,
+      canInteract: true,
+      reason: "unlocked",
+      unlocksAtMinutes: effectiveStart,
+      locksAtMinutes: lockAfter,
+      minutesLeftInWindow: lockAfter - nowMinutes,
+      shouldAutoMarkMissed: false,
+    };
+  }
+
+  return {
+    isLocked: true,
+    canInteract: false,
+    reason: "buffer_expired",
+    unlocksAtMinutes: effectiveStart,
+    locksAtMinutes: lockAfter,
+    minutesLeftInWindow: 0,
+    shouldAutoMarkMissed: true,
+  };
+}
+

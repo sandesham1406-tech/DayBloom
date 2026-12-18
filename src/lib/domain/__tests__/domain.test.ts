@@ -19,14 +19,17 @@ import {
   classifyActivityTiming,
   detectScheduleOverlaps,
   findCurrentAndNextActivity,
+  getTaskLockStatus,
 } from "../schedule";
 import { calculateDailyProductivity } from "../scoring";
 import {
   buildMonthlyAnalytics,
   buildWeeklyAnalytics,
+  buildYearlyAnalytics,
   generateRuleBasedInsights,
   getHeatmapTier,
 } from "../analytics";
+import { getMorningQuoteForDate } from "../quotes";
 import {
   formatWhatsAppReminderText,
   isWithinQuietHours,
@@ -340,5 +343,47 @@ describe("WhatsApp Reminder Planning & Quiet Hours", () => {
       startTime: "05:50:00",
       offsetMinutes: 15,
     })).toContain("starts in 15 minutes");
+  });
+
+  it("enforces 30-min buffer unlock/lock windows and Mon-Sat morning quotes", () => {
+    const wakeUp = makeSchedule({
+      id: "wake",
+      title_snapshot: "Wake Up",
+      start_time: "05:30:00",
+      end_time: "05:30:00",
+      is_milestone: true,
+      duration_minutes: 0,
+      scheduled_date: "2026-12-14",
+    });
+    // Before 05:30 (05:15 = 315m) -> locked
+    expect(getTaskLockStatus(wakeUp, "2026-12-14", 315).reason).toBe("not_started_yet");
+    // At 05:45 (345m) -> unlocked inside 30m buffer
+    expect(getTaskLockStatus(wakeUp, "2026-12-14", 345).canInteract).toBe(true);
+    // At 06:01 (361m) -> buffer expired, auto-missed
+    const expiredWake = getTaskLockStatus(wakeUp, "2026-12-14", 361);
+    expect(expiredWake.reason).toBe("buffer_expired");
+    expect(expiredWake.shouldAutoMarkMissed).toBe(true);
+
+    // Clinical Postings 10:00-13:00 -> locks after 13:30 (810m)
+    const clinical = makeSchedule({
+      id: "clin",
+      title_snapshot: "Clinical Postings",
+      start_time: "10:00:00",
+      end_time: "13:00:00",
+      duration_minutes: 180,
+      scheduled_date: "2026-12-14",
+    });
+    expect(getTaskLockStatus(clinical, "2026-12-14", 805).canInteract).toBe(true);
+    expect(getTaskLockStatus(clinical, "2026-12-14", 815).shouldAutoMarkMissed).toBe(true);
+
+    // Yearly analytics + Mon-Sat morning quote
+    const yearly = buildYearlyAnalytics("2026", [wakeUp], [], {
+      todayDateKey: "2026-12-16",
+      nowMinutes: 900,
+      timezone: "Asia/Kolkata",
+    });
+    expect(yearly.months).toHaveLength(12);
+    expect(getMorningQuoteForDate("2026-12-14")).toBeTruthy();
+    expect(getMorningQuoteForDate("2026-12-20")).toBeNull(); // Sunday excluded
   });
 });

@@ -5,21 +5,23 @@
   --font-plus-jakarta: "Plus Jakarta Sans", "Segoe UI", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-fraunces: "Fraunces", "Iowan Old Style", Georgia, serif;
 
-  /* DayBloom Brand & Pastel Palette */
+  /* DayBloom Brand & Balanced 50/50 Pink + Sky-Blue Pastel Palette */
   --sky-blue: #87ceeb;
   --soft-sky-blue: #b9e5fa;
   --light-blue-bg: #eff9ff;
   --pastel-pink: #f6b6d2;
   --soft-pink: #fce4ef;
+  --blush-bg: #fff5f9;
   --surface-white: #ffffff;
 
   /* Typography & Borders */
   --text-main: #344054;
   --text-secondary: #8291a5;
-  --border-soft: #e2eff8;
-  --border-pink: #f7d6e6;
+  --border-soft: #f5d3e3;
+  --border-blue: #d6ecf8;
+  --border-pink: #f4bdd6;
 
-  /* Status Colors (Required Spec) */
+  /* Status Colors */
   --status-completed: #b8e6c1;
   --status-completed-ink: #1e5b32;
   --status-missed: #f4a6b7;
@@ -31,29 +33,32 @@
   --status-rest: #e7ddf9;
   --status-rest-ink: #4a3575;
 
-  /* Semantic tokens */
-  --background: #eff9ff;
+  /* Semantic tokens: soft pink-sky wash */
+  --background: linear-gradient(155deg, #fff5f9 0%, #eff9ff 55%, #fce4ef 100%);
+  --background-solid: #fdf6fa;
   --foreground: #344054;
   --card: #ffffff;
   --card-foreground: #344054;
-  --muted: #f5fafe;
+  --muted: #fdf1f7;
   --muted-foreground: #8291a5;
-  --shadow-soft: 0 10px 30px -10px rgba(52, 64, 84, 0.08), 0 4px 12px -4px rgba(135, 206, 235, 0.16);
+  --shadow-soft: 0 10px 30px -10px rgba(246, 182, 210, 0.28), 0 4px 12px -4px rgba(135, 206, 235, 0.18);
 }
 
 .dark {
-  --background: #111827;
+  --background: #141724;
+  --background-solid: #141724;
   --foreground: #f1f5f9;
-  --card: #1a2234;
+  --card: #1d2133;
   --card-foreground: #f1f5f9;
-  --muted: #222d42;
+  --muted: #28243a;
   --muted-foreground: #94a3b8;
-  --light-blue-bg: #111827;
-  --surface-white: #1a2234;
+  --light-blue-bg: #141724;
+  --surface-white: #1d2133;
   --text-main: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --border-soft: #2a3750;
-  --border-pink: #4a2d43;
+  --text-secondary: #a1afc4;
+  --border-soft: #3f2b42;
+  --border-blue: #293852;
+  --border-pink: #523048;
 
   --status-completed: #245c38;
   --status-completed-ink: #c6f6d5;
@@ -65,11 +70,11 @@
   --status-partial-ink: #fef0bd;
   --status-rest: #3e2b63;
   --status-rest-ink: #ede4ff;
-  --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
-  --color-background: var(--background);
+  --color-background: var(--background-solid);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), Georgia, serif;
@@ -87,17 +92,18 @@ body {
 
 body {
   background: var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 .daybloom-gradient {
-  background: linear-gradient(135deg, #87ceeb 0%, #b9e5fa 45%, #fce4ef 100%);
+  background: linear-gradient(135deg, #fce4ef 0%, #eff9ff 48%, #f6b6d2 100%);
 }
 
 .dark .daybloom-gradient {
-  background: linear-gradient(135deg, #1d4661 0%, #2a3958 50%, #4b2b42 100%);
+  background: linear-gradient(135deg, #3a2036 0%, #1d2f49 50%, #4b243f 100%);
 }
 
 .daybloom-card {
@@ -108,7 +114,49 @@ body {
 }
 
 .daybloom-pill-gradient {
-  background: linear-gradient(90deg, #87ceeb 0%, #f6b6d2 100%);
+  background: linear-gradient(90deg, #f6b6d2 0%, #87ceeb 100%);
+}
+
+/* Floating background animations for lively auth & rest screens */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-18px) translateX(8px) rotate(6deg);
+  }
+}
+
+@keyframes floatReverse {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) scale(1);
+  }
+  50% {
+    transform: translateY(14px) translateX(-10px) scale(1.06);
+  }
+}
+
+@keyframes pulseSoft {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.08);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 7s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: floatReverse 9s ease-in-out infinite;
+}
+
+.animate-pulse-soft {
+  animation: pulseSoft 4.5s ease-in-out infinite;
 }
 
 /* Smooth custom scrollbar */
@@ -122,6 +170,6 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(130, 145, 165, 0.35);
+  background: rgba(246, 182, 210, 0.55);
   border-radius: 9999px;
 }
